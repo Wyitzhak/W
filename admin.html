@@ -363,6 +363,7 @@
       selectedType = '';
       selectedId = '';
       stopActivities();
+      stopEmailMessages();
       renderAll();
     }
     document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
