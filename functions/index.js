@@ -144,5 +144,4 @@ exports.sendCrmEmail = onCall({
   });
 
   return { status: 'sent', to, messageId: result.messageId || '', trackingWarning };
-  }
 });
