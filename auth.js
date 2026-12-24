@@ -1,45 +1,117 @@
-import { config, OWNER } from './firebase-config.js';
-const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
-if (!config.apiKey.startsWith('PASTE')) start();
+import { config } from './firebase-config.js';
+
+const FIREBASE_VERSION = '10.12.2';
+const CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/`;
+
+if (config?.apiKey && !config.apiKey.startsWith('PASTE')) {
+  start().catch((error) => {
+    console.error('Firebase initialization failed:', error);
+    showFeedback('לא הצלחנו להתחבר למערכת הפניות. רעננו את העמוד ונסו שוב.');
+  });
+}
+
+function showFeedback(message, isError = false) {
+  const box = document.getElementById('formFeedback');
+  if (!box) return;
+  box.classList.remove('hidden');
+  box.textContent = message;
+  box.style.borderColor = isError ? '#B91C1C' : '#C59B27';
+}
+
 async function start() {
-  const { initializeApp } = await import(V + 'firebase-app.js');
-  const A = await import(V + 'firebase-auth.js');
-  const F = await import(V + 'firebase-firestore.js');
-  const app = initializeApp(config), auth = A.getAuth(app), db = F.getFirestore(app);
+  const [{ initializeApp }, A, F] = await Promise.all([
+    import(CDN + 'firebase-app.js'),
+    import(CDN + 'firebase-auth.js'),
+    import(CDN + 'firebase-firestore.js')
+  ]);
+
+  const app = initializeApp(config);
+  const auth = A.getAuth(app);
+  const db = F.getFirestore(app);
   const login = () => A.signInWithPopup(auth, new A.GoogleAuthProvider());
 
-  // entry screen: Google or guest
+  // Welcome screen: visitors may browse as guests; submitting a lead requires Google sign-in.
   let seen = false;
   try { seen = sessionStorage.getItem('entry') === '1'; } catch {}
   await auth.authStateReady();
+
   if (!seen && !auth.currentUser) {
-    const d = document.createElement('div');
-    d.dir = 'rtl';
-    d.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#1A314A;display:flex;align-items:center;justify-content:center;padding:1.5rem;font-family:Heebo,sans-serif';
-    d.innerHTML = '<div style="background:#FAF8F5;color:#1B3B5F;border-radius:24px;padding:2.5rem 1.5rem;max-width:22rem;width:100%;text-align:center"><h2 style="font-size:1.7rem;font-weight:800;margin:0 0 .5rem">ברוכים הבאים</h2><p style="margin:0 0 1.75rem">יצחק וולף – ייעוץ וניהול משכנתאות</p><button data-g style="width:100%;padding:.85rem;border-radius:999px;background:#1B3B5F;color:#fff;font-weight:700">כניסה עם גוגל</button><button data-s style="width:100%;padding:.85rem;margin-top:.75rem;font-weight:700;text-decoration:underline">המשך כאורח</button></div>';
-    document.body.appendChild(d);
-    const close = () => { try { sessionStorage.setItem('entry', '1'); } catch {} d.remove(); };
-    d.querySelector('[data-s]').onclick = close;
-    d.querySelector('[data-g]').onclick = () => login().then(close).catch(() => {});
+    const overlay = document.createElement('div');
+    overlay.dir = 'rtl';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#1A314A;display:flex;align-items:center;justify-content:center;padding:1.5rem;font-family:Heebo,sans-serif';
+    overlay.innerHTML = '<div style="background:#FAF8F5;color:#1B3B5F;border-radius:24px;padding:2.5rem 1.5rem;max-width:22rem;width:100%;text-align:center"><h2 style="font-size:1.7rem;font-weight:800;margin:0 0 .5rem">ברוכים הבאים</h2><p style="margin:0 0 1.75rem">יצחק וולף – ייעוץ וניהול משכנתאות</p><button data-google style="width:100%;padding:.85rem;border-radius:999px;background:#1B3B5F;color:#fff;font-weight:700">כניסה עם גוגל</button><button data-guest style="width:100%;padding:.85rem;margin-top:.75rem;font-weight:700;text-decoration:underline">המשך כאורח</button></div>';
+    document.body.appendChild(overlay);
+
+    const close = () => {
+      try { sessionStorage.setItem('entry', '1'); } catch {}
+      overlay.remove();
+    };
+    overlay.querySelector('[data-guest]').addEventListener('click', close);
+    overlay.querySelector('[data-google]').addEventListener('click', async () => {
+      try { await login(); close(); }
+      catch (error) { showFeedback('הכניסה עם Google לא הושלמה. אפשר לנסות שוב בעת שליחת הפנייה.'); }
+    });
   }
 
-  // leaving details requires sign-in; signed-in submissions are saved
-  const form = document.querySelector('#view-contact form');
+  const form = document.getElementById('contactForm');
   if (!form) return;
-  form.addEventListener('submit', async (e) => {
-    const val = (id) => (document.getElementById(id)?.value || '').trim();
-    if (!val('fullName') || !val('phone')) return; // the site shows its own message
-    const user = auth.currentUser;
-    if (!user) {
-      e.preventDefault(); e.stopImmediatePropagation();
-      try { await login(); form.requestSubmit(); }
-      catch { alert('כדי להשאיר פרטים צריך להתחבר עם חשבון גוגל.'); }
+
+  const submitButton = form.querySelector('button[type="submit"]');
+  form.addEventListener('submit', async (event) => {
+    // This handler is the single submission path. It deliberately blocks
+    // older WhatsApp/email handlers so the inquiry is saved only once in Firestore.
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    const value = (id) => (document.getElementById(id)?.value || '').trim();
+    const fullName = value('fullName');
+    const phone = value('phone');
+    if (!fullName || !phone) {
+      showFeedback('נא למלא שם מלא ומספר טלפון.', true);
       return;
     }
-    const details = [...form.querySelectorAll('input,select,textarea')]
-      .filter((f) => f.value && (!['radio', 'checkbox'].includes(f.type) || f.checked))
-      .map((f) => `${(f.labels?.[0]?.textContent || f.name || f.id).trim()}: ${f.value}`).join('\n').slice(0, 2900);
-    F.addDoc(F.collection(db, 'leads'), { uid: user.uid, email: user.email, details, createdAt: F.serverTimestamp() })
-      .catch(() => alert('הפנייה לא נשמרה. אפשר לפנות בוואטסאפ או במייל.'));
+
+    const originalLabel = submitButton?.textContent || 'שליחת פנייה';
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.textContent = 'שולחים את הפנייה...';
+    }
+
+    try {
+      if (!auth.currentUser) {
+        showFeedback('כדי לשלוח פנייה יש להתחבר באמצעות חשבון Google.');
+        await login();
+      }
+
+      const user = auth.currentUser;
+      if (!user) throw new Error('Google sign-in did not complete.');
+
+      const topic = value('topic');
+      const notes = value('notes');
+      const details = [
+        `שם מלא: ${fullName}`,
+        `טלפון: ${phone}`,
+        `נושא הפנייה: ${topic || 'לא צוין'}`,
+        notes ? `הערות ונתוני מחשבון: ${notes}` : ''
+      ].filter(Boolean).join('\\n').slice(0, 2999);
+
+      await F.addDoc(F.collection(db, 'leads'), {
+        uid: user.uid,
+        email: user.email,
+        details,
+        createdAt: F.serverTimestamp()
+      });
+
+      showFeedback(`תודה ${fullName}, הפנייה נקלטה ונשמרה במערכת. יצחק יוכל לראות אותה בדף הניהול ולחזור אליכם.`);
+      form.reset();
+    } catch (error) {
+      console.error('Lead submission failed:', error);
+      showFeedback('לא הצלחנו לשמור את הפנייה. בדקו שהתחברתם עם Google ונסו שוב. אם הבעיה נמשכת, אפשר לפנות ישירות בוואטסאפ.', true);
+    } finally {
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.textContent = originalLabel;
+      }
+    }
   }, true);
 }
