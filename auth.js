@@ -30,7 +30,6 @@ async function start() {
   const db = F.getFirestore(app);
   const login = () => A.signInWithPopup(auth, new A.GoogleAuthProvider());
 
-  // Welcome screen: visitors may browse as guests; submitting a lead requires Google sign-in.
   let seen = false;
   try { seen = sessionStorage.getItem('entry') === '1'; } catch {}
   await auth.authStateReady();
@@ -58,16 +57,23 @@ async function start() {
 
   const submitButton = form.querySelector('button[type="submit"]');
   form.addEventListener('submit', async (event) => {
-    // This handler is the single submission path. It deliberately blocks
-    // older WhatsApp/email handlers so the inquiry is saved only once in Firestore.
     event.preventDefault();
     event.stopImmediatePropagation();
 
     const value = (id) => (document.getElementById(id)?.value || '').trim();
     const fullName = value('fullName');
     const phone = value('phone');
-    if (!fullName || !phone) {
-      showFeedback('נא למלא שם מלא ומספר טלפון.', true);
+    const customerEmail = value('customerEmail').toLowerCase();
+    const topic = value('topic');
+    const bank = value('bank') || value('ncBank');
+    const notes = value('notes');
+
+    if (!fullName || !phone || !customerEmail) {
+      showFeedback('נא למלא שם מלא, טלפון וכתובת דוא״ל.', true);
+      return;
+    }
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(customerEmail)) {
+      showFeedback('כתובת הדוא״ל אינה תקינה. בדקו אותה ונסו שוב.', true);
       return;
     }
 
@@ -82,27 +88,33 @@ async function start() {
         showFeedback('כדי לשלוח פנייה יש להתחבר באמצעות חשבון Google.');
         await login();
       }
-
       const user = auth.currentUser;
       if (!user) throw new Error('Google sign-in did not complete.');
 
-      const topic = value('topic');
-      const notes = value('notes');
       const details = [
-        `שם מלא: ${fullName}`,
-        `טלפון: ${phone}`,
-        `נושא הפנייה: ${topic || 'לא צוין'}`,
-        notes ? `הערות ונתוני מחשבון: ${notes}` : ''
-      ].filter(Boolean).join('\n').slice(0, 2999);
+        'שם מלא: ' + fullName,
+        'טלפון: ' + phone,
+        'דוא״ל ליצירת קשר: ' + customerEmail,
+        'נושא הפנייה: ' + (topic || 'לא צוין'),
+        bank ? 'בנק: ' + bank : '',
+        notes ? 'הערות ונתוני מחשבון: ' + notes : ''
+      ].filter(Boolean).join('\\n').slice(0, 2900);
 
       await F.addDoc(F.collection(db, 'leads'), {
         uid: user.uid,
-        email: user.email,
+        email: user.email || '',
+        fullName,
+        phone,
+        customerEmail,
+        topic: topic || 'לא צוין',
+        bank: bank || '',
+        notes: notes || '',
         details,
+        source: 'website',
         createdAt: F.serverTimestamp()
       });
 
-      showFeedback(`תודה ${fullName}, הפנייה נקלטה ונשמרה במערכת. יצחק יוכל לראות אותה בדף הניהול ולחזור אליכם.`);
+      showFeedback('תודה ' + fullName + ', הפנייה נקלטה ונשמרה במערכת. צוות יצחק וולף יתחיל בבדיקה ראשונית ויחזור אליכם.');
       form.reset();
     } catch (error) {
       console.error('Lead submission failed:', error);
