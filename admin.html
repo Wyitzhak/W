@@ -1,13 +1,14 @@
 <!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ניהול פניות</title>
 <style>body{font-family:Heebo,Arial,sans-serif;background:#FAF8F5;color:#1B3B5F;max-width:44rem;margin:auto;padding:1.5rem}button,input{font:inherit;padding:.6rem 1.1rem;border-radius:999px;border:2px solid #1B3B5F;background:#fff;color:#1B3B5F;margin:.25rem 0}article{background:#fff;border-radius:16px;padding:1rem;margin:1rem 0;white-space:pre-wrap}</style></head>
 <body><h1>ניהול פניות</h1><p id="msg"></p><button id="auth">כניסה עם גוגל</button>
-<section id="owner" hidden><h2>מנהלים</h2><input id="email" type="email" dir="ltr" placeholder="name@gmail.com"> <button id="add">הוספת מנהל</button><ul id="admins"></ul></section>
+<section id="owner" hidden><h2>ניהול מנהלים</h2><p>לבעלי הרשאות ניהול-על: הוספה והסרה של מנהלים.</p><input id="email" type="email" dir="ltr" placeholder="name@gmail.com"> <button id="add">הוספת מנהל</button><ul id="admins"></ul></section>
 <section id="leads"></section>
 <script type="module">
-import { config, OWNER } from './firebase-config.js';
+import { config, MANAGERS } from './firebase-config.js';
 const V='https://www.gstatic.com/firebasejs/10.12.2/';
 const $=(id)=>document.getElementById(id);
 const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e;};
+const canManage=(email)=>MANAGERS.includes((email||'').toLowerCase());
 if(config.apiKey.startsWith('PASTE')){$('msg').textContent='יש להשלים את firebase-config.js';$('auth').hidden=true;}else{
 const {initializeApp}=await import(V+'firebase-app.js');
 const A=await import(V+'firebase-auth.js');
@@ -15,7 +16,7 @@ const F=await import(V+'firebase-firestore.js');
 const app=initializeApp(config),auth=A.getAuth(app),db=F.getFirestore(app);
 let stop=[];
 $('auth').onclick=()=>auth.currentUser?A.signOut(auth):A.signInWithPopup(auth,new A.GoogleAuthProvider());
-$('add').onclick=()=>{const m=$('email').value.trim().toLowerCase();if(!m.includes('@'))return;F.setDoc(F.doc(db,'admins',m),{added:F.serverTimestamp()});$('email').value='';};
+$('add').onclick=async()=>{const m=$('email').value.trim().toLowerCase();if(!/^[^\\s@]+@gmail\\.com$/.test(m)){alert('יש להזין כתובת Gmail תקינה.');return;}try{await F.setDoc(F.doc(db,'admins',m),{added:F.serverTimestamp()});$('email').value='';}catch(e){alert('לא ניתן להוסיף מנהל: '+e.message);}};
 A.onAuthStateChanged(auth,(u)=>{
   stop.forEach((f)=>f());stop=[];$('leads').replaceChildren();$('admins').replaceChildren();$('owner').hidden=true;
   $('auth').textContent=u?'יציאה':'כניסה עם גוגל';$('msg').textContent=u?u.email:'';
@@ -23,11 +24,11 @@ A.onAuthStateChanged(auth,(u)=>{
   stop.push(F.onSnapshot(F.query(F.collection(db,'leads'),F.orderBy('createdAt','desc')),(snap)=>{
     $('leads').replaceChildren(el('h2',`פניות (${snap.size})`),...snap.docs.map((d)=>{
       const x=d.data(),a=el('article',`${x.createdAt?.toDate().toLocaleString('he-IL')||''}\n${x.email}\n${x.details}\n`),b=el('button','מחיקה');
-      let sure=false;b.onclick=()=>{if(sure)F.deleteDoc(d.ref);else{sure=true;b.textContent='לחיצה נוספת למחיקה';}};
+      let sure=false;b.onclick=async()=>{if(sure){try{await F.deleteDoc(d.ref);}catch(e){alert('לא ניתן למחוק את הפנייה: '+e.message);}}else{sure=true;b.textContent='לחיצה נוספת למחיקה';}};
       a.append(b);return a;}));
-  },()=>{$('msg').textContent=u.email+' – אין לחשבון הזה הרשאה.';}));
-  if(u.email===OWNER){$('owner').hidden=false;stop.push(F.onSnapshot(F.collection(db,'admins'),(snap)=>{
-    $('admins').replaceChildren(...snap.docs.map((d)=>{const li=el('li',d.id+' '),b=el('button','הסרה');b.onclick=()=>F.deleteDoc(d.ref);li.append(b);return li;}));
-  }));}
+  },()=>{$('msg').textContent=u.email+' – אין לחשבון הזה הרשאה לצפות בפניות.';}));
+  if(canManage(u.email)){$('owner').hidden=false;stop.push(F.onSnapshot(F.collection(db,'admins'),(snap)=>{
+    $('admins').replaceChildren(...snap.docs.map((d)=>{const li=el('li',d.id+' '),b=el('button','הסרה');b.onclick=async()=>{try{await F.deleteDoc(d.ref);}catch(e){alert('לא ניתן להסיר מנהל: '+e.message);}};li.append(b);return li;}));
+  },(e)=>{$('msg').textContent='שגיאה בטעינת רשימת המנהלים: '+e.message;}));}
 });}
 </script></body></html>
