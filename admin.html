@@ -1,34 +1,505 @@
-<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>ניהול פניות</title>
-<style>body{font-family:Heebo,Arial,sans-serif;background:#FAF8F5;color:#1B3B5F;max-width:44rem;margin:auto;padding:1.5rem}button,input{font:inherit;padding:.6rem 1.1rem;border-radius:999px;border:2px solid #1B3B5F;background:#fff;color:#1B3B5F;margin:.25rem 0}article{background:#fff;border-radius:16px;padding:1rem;margin:1rem 0;white-space:pre-wrap}</style></head>
-<body><h1>ניהול פניות</h1><p id="msg"></p><button id="auth">כניסה עם גוגל</button>
-<section id="owner" hidden><h2>ניהול מנהלים</h2><p>לבעלי הרשאות ניהול-על: הוספה והסרה של מנהלים.</p><input id="email" type="email" dir="ltr" placeholder="name@gmail.com"> <button id="add">הוספת מנהל</button><ul id="admins"></ul></section>
-<section id="leads"></section>
-<script type="module">
-import { config, MANAGERS } from './firebase-config.js';
-const V='https://www.gstatic.com/firebasejs/10.12.2/';
-const $=(id)=>document.getElementById(id);
-const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e;};
-const canManage=(email)=>MANAGERS.includes((email||'').toLowerCase());
-if(config.apiKey.startsWith('PASTE')){$('msg').textContent='יש להשלים את firebase-config.js';$('auth').hidden=true;}else{
-const {initializeApp}=await import(V+'firebase-app.js');
-const A=await import(V+'firebase-auth.js');
-const F=await import(V+'firebase-firestore.js');
-const app=initializeApp(config),auth=A.getAuth(app),db=F.getFirestore(app);
-let stop=[];
-$('auth').onclick=()=>auth.currentUser?A.signOut(auth):A.signInWithPopup(auth,new A.GoogleAuthProvider());
-$('add').onclick=async()=>{const m=$('email').value.trim().toLowerCase();if(!m.includes('@')||!m.endsWith('@gmail.com')){alert('יש להזין כתובת Gmail תקינה.');return;}try{await F.setDoc(F.doc(db,'admins',m),{added:F.serverTimestamp()});$('email').value='';}catch(e){alert('לא ניתן להוסיף מנהל: '+e.message);}};
-A.onAuthStateChanged(auth,(u)=>{
-  stop.forEach((f)=>f());stop=[];$('leads').replaceChildren();$('admins').replaceChildren();$('owner').hidden=true;
-  $('auth').textContent=u?'יציאה':'כניסה עם גוגל';$('msg').textContent=u?u.email:'';
-  if(!u)return;
-  stop.push(F.onSnapshot(F.query(F.collection(db,'leads'),F.orderBy('createdAt','desc')),(snap)=>{
-    $('leads').replaceChildren(el('h2',`פניות (${snap.size})`),...snap.docs.map((d)=>{
-      const x=d.data(),a=el('article',`${x.createdAt?.toDate().toLocaleString('he-IL')||''}\n${x.email}\n${x.details}\n`),b=el('button','מחיקה');
-      let sure=false;b.onclick=async()=>{if(sure){try{await F.deleteDoc(d.ref);}catch(e){alert('לא ניתן למחוק את הפנייה: '+e.message);}}else{sure=true;b.textContent='לחיצה נוספת למחיקה';}};
-      a.append(b);return a;}));
-  },()=>{$('msg').textContent=u.email+' – אין לחשבון הזה הרשאה לצפות בפניות.';}));
-  if(canManage(u.email)){$('owner').hidden=false;stop.push(F.onSnapshot(F.collection(db,'admins'),(snap)=>{
-    const fixed=MANAGERS.map(email=>el('li',email+' — מנהל-על (קבוע)'));const added=snap.docs.filter(d=>!MANAGERS.includes(d.id.toLowerCase())).map(d=>{const li=el('li',d.id+' '),b=el('button','הסרה');b.onclick=async()=>{try{await F.deleteDoc(d.ref);}catch(e){alert('לא ניתן להסיר מנהל: '+e.message);}};li.append(b);return li;});$('admins').replaceChildren(...fixed,...added);
-  },(e)=>{$('msg').textContent='שגיאה בטעינת רשימת המנהלים: '+e.message;}));}
-});}
-</script></body></html>
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>מרכז ניהול לקוחות | יצחק וולף</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root{--navy:#1B3B5F;--navy2:#102C49;--muted:#718096;--gold:#C59B27;--gold-soft:#F6E9C3;--cream:#FAF8F5;--paper:#fff;--line:#E7EAF0;--green:#1E7A58;--green-bg:#E8F5EF;--blue:#2B6CB0;--blue-bg:#EAF2FC;--amber:#A56A08;--amber-bg:#FFF4D8;--red:#B43D3D;--red-bg:#FCECEC;--shadow:0 16px 44px rgba(16,44,73,.08)}
+    *{box-sizing:border-box}
+    body{margin:0;background:#F3F5F8;color:#1D2E42;font-family:Heebo,Arial,sans-serif}
+    button,input,select,textarea{font:inherit}
+    button{cursor:pointer}
+    .hidden{display:none!important}
+    .login-screen{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 75% 10%,#345879 0,#1B3B5F 38%,#102C49 100%)}
+    .login-card{background:white;width:min(440px,100%);padding:42px 34px;border-radius:28px;text-align:center;box-shadow:0 22px 70px #07182d55}
+    .brand-mark{width:58px;height:58px;border-radius:18px;background:var(--navy);color:#E9C76E;display:grid;place-items:center;font-weight:900;font-size:25px;margin:0 auto 18px}
+    .login-card h1{font-size:25px;margin:0 0 9px;color:var(--navy)}
+    .login-card p{color:var(--muted);margin:0 0 26px;line-height:1.7}
+    .btn{border:0;border-radius:12px;padding:11px 16px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:.18s;white-space:nowrap}
+    .btn:disabled{opacity:.45;cursor:not-allowed}
+    .btn-primary{background:var(--navy);color:white}.btn-primary:hover{background:var(--navy2);transform:translateY(-1px)}
+    .btn-gold{background:var(--gold);color:#172D45}.btn-gold:hover{filter:brightness(1.05);transform:translateY(-1px)}
+    .btn-soft{background:#EFF3F7;color:var(--navy)}.btn-soft:hover{background:#E2EAF2}
+    .btn-line{background:white;color:var(--navy);border:1px solid var(--line)}.btn-line:hover{border-color:#B7C3D0;background:#FBFCFD}
+    .btn-danger{background:var(--red-bg);color:var(--red)}
+    .btn-whatsapp{background:#E6F5EE;color:#16734D}
+    .btn-small{padding:8px 11px;border-radius:10px;font-size:13px}
+    .app-shell{min-height:100vh}
+    .topbar{height:76px;background:var(--navy2);color:white;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(16px,3vw,42px);box-shadow:0 4px 18px #0d29411c}
+    .brand{display:flex;gap:13px;align-items:center}.brand .brand-mark{margin:0;width:44px;height:44px;border-radius:13px;font-size:20px;background:#fff;color:var(--navy)}
+    .brand-title{font-size:17px;font-weight:900;line-height:1.2}.brand-sub{font-size:11px;color:#c3d0dc;margin-top:4px}
+    .top-actions{display:flex;align-items:center;gap:12px}.user-pill{color:#dce5ec;font-size:13px;direction:ltr}
+    .topbar .btn-line{background:#ffffff12;border-color:#ffffff33;color:white}
+    .page{max-width:1500px;margin:auto;padding:30px clamp(14px,3vw,40px) 60px}
+    .welcome{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:26px}
+    .eyebrow{color:var(--gold);font-weight:900;font-size:12px;letter-spacing:.04em}
+    .welcome h1{margin:4px 0 3px;color:var(--navy);font-size:clamp(25px,3vw,34px);line-height:1.2}
+    .welcome p{margin:0;color:var(--muted);font-size:14px}
+    .quick-date{color:var(--muted);font-size:13px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+    .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:24px}
+    .metric{background:white;border:1px solid var(--line);border-radius:18px;padding:18px 20px;box-shadow:0 3px 12px #1b3b5f07}
+    .metric-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:13px;font-weight:700}
+    .metric-icon{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:#F2F5F8;color:var(--navy);font-weight:900}
+    .metric-num{font-size:29px;color:var(--navy);font-weight:900;line-height:1.1;margin-top:12px}
+    .metric-foot{font-size:11px;color:#8A97A6;margin-top:5px}
+    .workspace{background:white;border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);overflow:hidden}
+    .workspace-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+    .tabs{display:flex;gap:7px;flex-wrap:wrap}
+    .tab{border:0;background:transparent;color:#607186;padding:10px 15px;border-radius:11px;font-weight:800}
+    .tab.active{background:var(--navy);color:white}
+    .toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+    .control{border:1px solid #DCE2E9;background:white;border-radius:11px;padding:10px 12px;color:#253A50;outline:none;min-width:160px}
+    .control:focus{border-color:var(--gold);box-shadow:0 0 0 3px #C59B271c}
+    .search{min-width:230px}
+    .content-grid{display:grid;grid-template-columns:minmax(300px,.9fr) minmax(0,1.35fr);min-height:560px}
+    .list-pane{border-left:1px solid var(--line);background:#FAFBFC;min-width:0}
+    .pane-head{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--line)}
+    .pane-head h2{font-size:15px;color:var(--navy);margin:0;font-weight:900}
+    .count{background:#EEF2F6;color:#53677B;border-radius:99px;padding:4px 9px;font-size:11px;font-weight:800}
+    .items{padding:12px;display:grid;gap:10px;max-height:690px;overflow:auto}
+    .item{border:1px solid var(--line);background:white;border-radius:15px;padding:14px;text-align:right;transition:.16s;cursor:pointer}
+    .item:hover{border-color:#AAB9C9;box-shadow:0 7px 18px #122c4510;transform:translateY(-1px)}
+    .item.selected{border:2px solid var(--gold);padding:13px;background:#FFFEFA}
+    .item-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+    .item-name{font-size:15px;color:var(--navy);font-weight:900;line-height:1.35}
+    .item-meta{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.55}
+    .item-snippet{font-size:12px;color:#52667A;line-height:1.6;margin:10px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+    .item-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+    .badge{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border-radius:99px;font-size:11px;font-weight:900;white-space:nowrap}
+    .b-new{background:var(--blue-bg);color:var(--blue)}.b-check{background:var(--amber-bg);color:var(--amber)}.b-doc{background:#F0ECFA;color:#6851A1}.b-done{background:var(--green-bg);color:var(--green)}.b-muted{background:#EEF1F4;color:#5D6C7D}
+    .detail-pane{min-width:0;padding:22px 24px}
+    .empty{height:100%;min-height:340px;display:grid;place-items:center;text-align:center;color:var(--muted);padding:35px}
+    .empty-symbol{width:64px;height:64px;margin:0 auto 14px;border-radius:20px;background:#F0F3F6;color:#9AA8B6;display:grid;place-items:center;font-size:26px}
+    .empty h3{color:var(--navy);font-size:18px;margin:0 0 7px}.empty p{font-size:13px;line-height:1.7;margin:0}
+    .detail-title{display:flex;justify-content:space-between;gap:15px;align-items:flex-start;margin-bottom:20px}
+    .detail-title h2{margin:0;color:var(--navy);font-size:24px;font-weight:900}
+    .detail-title p{margin:4px 0 0;color:var(--muted);font-size:13px}
+    .detail-section{border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0;background:#fff}
+    .detail-section h3{font-size:14px;margin:0 0 13px;color:var(--navy);font-weight:900}
+    .info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .info-cell{background:#F7F9FB;border-radius:11px;padding:11px 12px;min-width:0}
+    .info-label{color:#8795A4;font-size:11px;font-weight:700;margin-bottom:4px}
+    .info-value{font-size:13px;font-weight:800;color:#243D56;overflow-wrap:anywhere}
+    .actions-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    .status-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+    .status-row label{font-size:12px;color:var(--muted);font-weight:800}
+    .timeline{display:grid;gap:0;margin-top:7px}
+    .activity{position:relative;padding:0 21px 17px 0;border-right:2px solid #E7ECF1;margin-right:7px}
+    .activity:last-child{border-right-color:transparent;padding-bottom:0}
+    .activity:before{content:"";position:absolute;right:-7px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--gold);border:2px solid white;box-shadow:0 0 0 1px #E4CF98}
+    .activity-title{font-size:12px;color:#2C4259;font-weight:800}
+    .activity-meta{font-size:10px;color:#94A0AD;margin-top:3px}
+    .activity-text{font-size:12px;color:#53677B;white-space:pre-wrap;line-height:1.6;margin-top:5px;overflow-wrap:anywhere}
+    textarea.control{width:100%;min-height:88px;resize:vertical;line-height:1.5}
+    .note-row{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
+    .note-row .control{flex:1;min-width:220px}
+    .team-area{padding:24px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+    .team-card{border:1px solid var(--line);border-radius:17px;padding:20px;background:#fff}
+    .team-card h3{color:var(--navy);margin:0 0 7px;font-size:17px}
+    .team-card p{color:var(--muted);font-size:13px;line-height:1.6;margin:0 0 15px}
+    .manager-list{list-style:none;margin:15px 0 0;padding:0;display:grid;gap:8px}
+    .manager-row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#F7F9FB;padding:10px 12px;border-radius:11px;font-size:12px}
+    .manager-email{direction:ltr;text-align:left;overflow-wrap:anywhere;color:#344B62;font-weight:700}
+    .footnote{font-size:11px;color:#8996A4;line-height:1.6;margin-top:12px}
+    .toast{position:fixed;bottom:24px;left:24px;background:#163653;color:#fff;border-radius:13px;padding:13px 18px;box-shadow:0 12px 35px #0b20384d;z-index:30;font-size:13px;font-weight:800;max-width:min(420px,calc(100vw - 48px))}
+    .error-banner{margin:16px 22px 0;border-radius:12px;padding:12px 14px;background:var(--red-bg);color:var(--red);font-size:13px;line-height:1.6}
+    @media(max-width:960px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.content-grid{grid-template-columns:1fr}.list-pane{border-left:0;border-bottom:1px solid var(--line)}.items{max-height:430px}.detail-pane{min-height:360px}}
+    @media(max-width:620px){.topbar{height:auto;min-height:70px;padding:12px 14px}.user-pill{display:none}.brand-title{font-size:14px}.page{padding:20px 12px 40px}.welcome{align-items:flex-start;flex-direction:column}.metrics{gap:9px}.metric{padding:14px}.metric-num{font-size:25px}.workspace-head{padding:13px}.toolbar{width:100%}.search,.control{min-width:0;flex:1}.content-grid{min-height:400px}.detail-pane{padding:17px 13px}.info-grid{grid-template-columns:1fr}.actions-grid{grid-template-columns:1fr}.team-area{grid-template-columns:1fr;padding:14px}.detail-title h2{font-size:20px}}
+  </style>
+</head>
+<body>
+  <section id="loginScreen" class="login-screen">
+    <div class="login-card">
+      <div class="brand-mark">י״ו</div>
+      <h1>מרכז ניהול לקוחות</h1>
+      <p>יצחק וולף · ייעוץ וניהול משכנתאות<br>סביבת העבודה של הצוות</p>
+      <button id="loginBtn" class="btn btn-primary" style="width:100%">כניסה מאובטחת עם Google</button>
+      <p id="loginError" class="footnote"></p>
+    </div>
+  </section>
+
+  <div id="app" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">י״ו</div>
+        <div><div class="brand-title">יצחק וולף</div><div class="brand-sub">מרכז ניהול לקוחות · משכנתא 360</div></div>
+      </div>
+      <div class="top-actions"><span id="currentUser" class="user-pill"></span><button id="logoutBtn" class="btn btn-line btn-small">יציאה</button></div>
+    </header>
+
+    <main class="page">
+      <section class="welcome">
+        <div><div class="eyebrow">WORKSPACE · CUSTOMER CARE</div><h1>בוקר טוב, צוות יצחק וולף</h1><p>כל הפניות, הלקוחות והפעולות החשובות — במקום אחד.</p></div>
+        <div id="dateLabel" class="quick-date"></div>
+      </section>
+
+      <section class="metrics">
+        <div class="metric"><div class="metric-top"><span>פניות חדשות</span><span class="metric-icon">✉</span></div><div id="metricInbox" class="metric-num">0</div><div class="metric-foot">ממתינות למיון ושמירה</div></div>
+        <div class="metric"><div class="metric-top"><span>לידים פעילים</span><span class="metric-icon">◎</span></div><div id="metricLeads" class="metric-num">0</div><div class="metric-foot">לקוחות שנשמרו להמשך טיפול</div></div>
+        <div class="metric"><div class="metric-top"><span>ממתינים למסמכים</span><span class="metric-icon">▤</span></div><div id="metricDocs" class="metric-num">0</div><div class="metric-foot">נדרשת השלמת דוח יתרות או מסמכים</div></div>
+        <div class="metric"><div class="metric-top"><span>הושלמו</span><span class="metric-icon">✓</span></div><div id="metricDone" class="metric-num">0</div><div class="metric-foot">טיפול שהסתיים</div></div>
+      </section>
+
+      <section class="workspace">
+        <div class="workspace-head">
+          <nav class="tabs">
+            <button class="tab active" data-tab="inbox">תיבת פניות</button>
+            <button class="tab" data-tab="leads">רשימת לידים</button>
+            <button class="tab" data-tab="team" id="teamTab">ניהול צוות</button>
+          </nav>
+          <div id="toolbar" class="toolbar">
+            <input id="searchInput" class="control search" type="search" placeholder="חיפוש לפי שם, טלפון או בנק">
+            <select id="statusFilter" class="control"><option value="">כל הסטטוסים</option><option value="new">חדש</option><option value="contacted">נוצר קשר</option><option value="waiting_docs">ממתין למסמכים</option><option value="review">בבדיקה אנושית</option><option value="offer">הצעה נשלחה</option><option value="done">הושלם</option><option value="closed">לא רלוונטי</option></select>
+          </div>
+        </div>
+        <div id="accessError" class="error-banner hidden"></div>
+        <div id="workArea" class="content-grid">
+          <section class="list-pane">
+            <div class="pane-head"><h2 id="listTitle">פניות שהתקבלו</h2><span id="listCount" class="count">0</span></div>
+            <div id="items" class="items"></div>
+          </section>
+          <section id="detailPane" class="detail-pane">
+            <div class="empty"><div><div class="empty-symbol">⌕</div><h3>בחרו פנייה מהרשימה</h3><p>כאן יופיעו פרטי הלקוח, הפעולות המומלצות והיסטוריית הטיפול.</p></div></div>
+          </section>
+        </div>
+        <section id="teamArea" class="team-area hidden">
+          <div class="team-card">
+            <h3>ניהול הרשאות צוות</h3>
+            <p>הוסיפו אנשי צוות שיכולים לצפות בפניות ובלידים ולעדכן את הטיפול. מנהלי-העל הקבועים אינם ניתנים להסרה מכאן.</p>
+            <div class="note-row"><input id="managerEmail" class="control" type="email" dir="ltr" placeholder="כתובת Gmail של איש הצוות"><button id="addManagerBtn" class="btn btn-primary">הוספת איש צוות</button></div>
+            <ul id="managerList" class="manager-list"></ul>
+            <div class="footnote">מנהלי-על: יצחק וולף ומפתח האתר. רק הם יכולים לנהל הרשאות של אנשי צוות.</div>
+          </div>
+          <div class="team-card">
+            <h3>איך עובדים עם המערכת?</h3>
+            <p><b>1. תיבת פניות</b> — כל פנייה חדשה מופיעה כאן. בוחרים פנייה ולוחצים „שמור כליד”.</p>
+            <p><b>2. רשימת לידים</b> — לקוח שנשמר מקבל תיק עבודה קבוע, סטטוס והיסטוריית פעולות.</p>
+            <p><b>3. תיעוד</b> — אחרי שיחה או התכתבות מוסיפים סיכום קצר. כך כל הצוות יודע מה כבר נעשה ומה השלב הבא.</p>
+            <p><b>4. מיילים מוכנים</b> — הכפתורים פותחים טיוטה מוכנה בתוכנת הדואר, ופעולת פתיחת הטיוטה מתועדת בתיק הלקוח.</p>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module">
+    import { config, MANAGERS } from './firebase-config.js';
+    const CDN = 'https://www.gstatic.com/firebasejs/10.12.2/';
+    const $ = (id) => document.getElementById(id);
+    const statuses = {
+      new: 'חדש', contacted: 'נוצר קשר', waiting_docs: 'ממתין למסמכים',
+      review: 'בבדיקה אנושית', offer: 'הצעה נשלחה', done: 'הושלם', closed: 'לא רלוונטי'
+    };
+    const statusClass = {new:'b-new',contacted:'b-check',waiting_docs:'b-doc',review:'b-check',offer:'b-doc',done:'b-done',closed:'b-muted'};
+    let auth, db, firestore, currentUser = null;
+    let inboxRows = [], leadRows = [], teamRows = [];
+    let activeTab = 'inbox', selectedType = '', selectedId = '';
+    let activityUnsub = null, activityRows = [], toastTimer = null;
+
+    const escapeHTML = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const dateText = (value) => {
+      if (!value) return 'טרם עודכן';
+      const d = value.toDate ? value.toDate() : new Date(value);
+      return isNaN(d.getTime()) ? 'טרם עודכן' : d.toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'});
+    };
+    const showToast = (message) => {
+      $('toast').textContent = message;
+      $('toast').classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => $('toast').classList.add('hidden'), 3600);
+    };
+    const parseDetail = (details, label) => {
+      const line = String(details || '').split(/\r?\n/).find((x) => x.trim().startsWith(label + ':'));
+      return line ? line.substring(line.indexOf(':') + 1).trim() : '';
+    };
+    const field = (d, key, label) => d[key] || parseDetail(d.details, label || key) || '';
+    const normalized = (d) => ({
+      name: field(d,'fullName','שם מלא') || 'פנייה ללא שם',
+      phone: field(d,'phone','טלפון'),
+      email: field(d,'customerEmail','דוא״ל ליצירת קשר') || d.email || '',
+      topic: field(d,'topic','נושא הפנייה') || 'לא צוין',
+      bank: field(d,'bank','בנק') || 'לא צוין',
+      notes: field(d,'notes','הערות ונתוני מחשבון'),
+      details: d.details || '',
+      createdAt: d.createdAt
+    });
+    const canManage = (email) => MANAGERS.map((x) => x.toLowerCase()).includes((email || '').toLowerCase());
+    const getSelectedLead = () => leadRows.find((x) => x.id === selectedId);
+
+    function setTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      $('workArea').classList.toggle('hidden', tab === 'team');
+      $('teamArea').classList.toggle('hidden', tab !== 'team');
+      $('toolbar').classList.toggle('hidden', tab === 'team');
+      $('listTitle').textContent = tab === 'inbox' ? 'פניות שהתקבלו' : 'לקוחות שנשמרו כלידים';
+      selectedType = '';
+      selectedId = '';
+      stopActivities();
+      renderAll();
+    }
+    document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+      if (b.dataset.tab === 'team' && !canManage(currentUser?.email)) return;
+      setTab(b.dataset.tab);
+    }));
+
+    function renderMetrics() {
+      $('metricInbox').textContent = inboxRows.filter((x) => !x.savedLeadId).length;
+      $('metricLeads').textContent = leadRows.filter((x) => !['done','closed'].includes(x.status || 'new')).length;
+      $('metricDocs').textContent = leadRows.filter((x) => x.status === 'waiting_docs').length;
+      $('metricDone').textContent = leadRows.filter((x) => x.status === 'done').length;
+    }
+    function renderAll() {
+      renderMetrics();
+      renderList();
+      if (selectedType === 'inbox') renderInboxDetail();
+      else if (selectedType === 'lead') renderLeadDetail();
+      else renderEmptyDetail();
+    }
+    function renderEmptyDetail() {
+      $('detailPane').innerHTML = '<div class="empty"><div><div class="empty-symbol">⌕</div><h3>בחרו פנייה מהרשימה</h3><p>כאן יופיעו פרטי הלקוח, הפעולות המומלצות והיסטוריית הטיפול.</p></div></div>';
+    }
+    function currentItems() {
+      const search = $('searchInput').value.trim().toLowerCase();
+      const filter = $('statusFilter').value;
+      const rows = activeTab === 'inbox' ? inboxRows.filter((x) => !x.savedLeadId) : leadRows.filter((x) => !filter || (x.status || 'new') === filter);
+      return rows.filter((x) => {
+        const d = normalized(x);
+        const all = [d.name,d.phone,d.email,d.topic,d.bank,d.details].join(' ').toLowerCase();
+        return !search || all.includes(search);
+      });
+    }
+    function renderList() {
+      if (activeTab === 'team') return;
+      const rows = currentItems();
+      $('listCount').textContent = rows.length;
+      $('items').innerHTML = rows.length ? rows.map((x) => {
+        const d = normalized(x);
+        const id = escapeHTML(x.id);
+        const selected = selectedId === x.id && selectedType === (activeTab === 'inbox' ? 'inbox' : 'lead');
+        const status = activeTab === 'inbox' ? '<span class="badge b-new">פנייה חדשה</span>' : '<span class="badge ' + (statusClass[x.status || 'new'] || 'b-muted') + '">' + escapeHTML(statuses[x.status || 'new'] || 'חדש') + '</span>';
+        const savedMark = x.savedLeadId ? '<span class="badge b-done">נשמר כליד</span>' : '';
+        const excerpt = (d.notes || d.details || 'לא נכתבה הערה נוספת').slice(0,130);
+        const action = activeTab === 'inbox'
+          ? '<div class="item-actions"><button class="btn btn-gold btn-small" data-action="save-inquiry" data-id="' + id + '">＋ שמור כליד</button><button class="btn btn-soft btn-small" data-action="select-inbox" data-id="' + id + '">פתיחת פנייה</button></div>'
+          : '<div class="item-actions"><button class="btn btn-soft btn-small" data-action="select-lead" data-id="' + id + '">פתיחת תיק לקוח</button></div>';
+        return '<article class="item ' + (selected?'selected':'') + '" data-action="' + (activeTab === 'inbox'?'select-inbox':'select-lead') + '" data-id="' + id + '">' +
+          '<div class="item-top"><div><div class="item-name">' + escapeHTML(d.name) + '</div><div class="item-meta">' + escapeHTML(d.phone || 'טלפון לא הוזן') + ' · ' + escapeHTML(d.bank) + '</div></div><div>' + status + '</div></div>' +
+          '<div class="item-snippet">' + escapeHTML(excerpt) + '</div><div class="item-meta">התקבל: ' + escapeHTML(dateText(d.createdAt)) + '</div>' + savedMark + action + '</article>';
+      }).join('') : '<div class="empty" style="min-height:220px"><div><div class="empty-symbol">✓</div><h3>' + (activeTab==='inbox'?'אין פניות חדשות':'עדיין אין לידים שמורים') + '</h3><p>' + (activeTab==='inbox'?'פניות חדשות מהאתר יופיעו כאן.':'שמרו פנייה מתיבת הפניות כדי לפתוח תיק לקוח.') + '</p></div></div>';
+    }
+    function infoCell(label,value) {
+      return '<div class="info-cell"><div class="info-label">' + escapeHTML(label) + '</div><div class="info-value">' + escapeHTML(value || 'לא צוין') + '</div></div>';
+    }
+    function renderInboxDetail() {
+      const row = inboxRows.find((x) => x.id === selectedId);
+      if (!row) { renderEmptyDetail(); return; }
+      const d = normalized(row);
+      const saved = row.savedLeadId;
+      $('detailPane').innerHTML =
+        '<div class="detail-title"><div><h2>' + escapeHTML(d.name) + '</h2><p>פנייה שהתקבלה באתר · ' + escapeHTML(dateText(d.createdAt)) + '</p></div><span class="badge b-new">תיבת פניות</span></div>' +
+        '<div class="detail-section"><h3>פרטי קשר</h3><div class="info-grid">' +
+        infoCell('טלפון',d.phone) + infoCell('דוא״ל',d.email) + infoCell('נושא הפנייה',d.topic) + infoCell('בנק',d.bank) +
+        '</div></div>' +
+        '<div class="detail-section"><h3>מה הלקוח כתב?</h3><div class="activity-text">' + escapeHTML(d.details || d.notes || 'לא צורף פירוט נוסף.') + '</div></div>' +
+        '<div class="detail-section"><h3>השלב הבא</h3><p class="activity-text">כדי להתחיל לנהל את הלקוח לאורך זמן, שמרו את הפנייה כליד. כך ייווצר תיק לקוח עם סטטוס, תיעוד פעולות והיסטוריית התכתבות.</p>' +
+        (saved ? '<span class="badge b-done">הפנייה כבר נשמרה כליד</span><button class="btn btn-primary" data-action="open-saved" data-id="' + escapeHTML(saved) + '">מעבר לתיק הלקוח</button>' : '<button class="btn btn-gold" data-action="save-inquiry" data-id="' + escapeHTML(row.id) + '">＋ שמור כליד</button>') +
+        '</div>';
+    }
+    function renderLeadDetail() {
+      const row = getSelectedLead();
+      if (!row) { renderEmptyDetail(); return; }
+      const d = normalized(row);
+      const status = row.status || 'new';
+      const activityHTML = activityRows.length ? activityRows.map((a) =>
+        '<div class="activity"><div class="activity-title">' + escapeHTML(a.message || a.type || 'פעולה') + '</div><div class="activity-meta">' + escapeHTML(dateText(a.createdAt)) + ' · ' + escapeHTML(a.actorEmail || '') + '</div>' +
+        (a.note ? '<div class="activity-text">' + escapeHTML(a.note) + '</div>' : '') + '</div>'
+      ).join('') : '<p class="activity-text">עדיין אין תיעוד. אחרי כל שיחה או פעולה מומלץ להוסיף כאן סיכום קצר.</p>';
+      const bankLine = d.bank && d.bank !== 'לא צוין' ? ' · ' + d.bank : '';
+      $('detailPane').innerHTML =
+        '<div class="detail-title"><div><h2>' + escapeHTML(d.name) + '</h2><p>תיק לקוח' + escapeHTML(bankLine) + ' · נוצר ' + escapeHTML(dateText(row.createdAt)) + '</p></div><span class="badge ' + (statusClass[status]||'b-muted') + '">' + escapeHTML(statuses[status]||'חדש') + '</span></div>' +
+        '<div class="detail-section"><h3>פרטי הלקוח</h3><div class="info-grid">' +
+        infoCell('טלפון',d.phone) + infoCell('דוא״ל',d.email) + infoCell('בנק',d.bank) + infoCell('נושא',d.topic) +
+        '</div></div>' +
+        '<div class="detail-section"><h3>פעולות מהירות</h3><div class="actions-grid">' +
+        '<button class="btn btn-primary" data-action="email-thanks" data-id="' + escapeHTML(row.id) + '" ' + (!d.email?'disabled':'') + '>✉ מייל תודה וקבלת הפנייה</button>' +
+        '<button class="btn btn-gold" data-action="email-balance" data-id="' + escapeHTML(row.id) + '" ' + (!d.email?'disabled':'') + '>▤ בקשת דוח יתרות</button>' +
+        '<a class="btn btn-whatsapp" href="' + (d.phone?'https://wa.me/' + escapeHTML(toIntlPhone(d.phone)):'javascript:void(0)') + '" target="_blank" rel="noopener" data-action="log-whatsapp" data-id="' + escapeHTML(row.id) + '">◉ פתיחת WhatsApp</a>' +
+        '<a class="btn btn-soft" href="' + (d.phone?'tel:' + escapeHTML(d.phone.replace(/[^+0-9]/g,'')):'#') + '">☎ התקשרות ללקוח</a>' +
+        '</div><p class="footnote">פעולות המייל פותחות טיוטה מוכנה בתוכנת הדואר שלך. כדי לשלוח אוטומטית מתוך המערכת יידרש חיבור שירות דוא״ל ייעודי.</p></div>' +
+        '<div class="detail-section"><h3>ניהול התקדמות</h3><div class="status-row"><label for="leadStatus">שלב הטיפול</label><select id="leadStatus" class="control" data-id="' + escapeHTML(row.id) + '">' +
+        Object.keys(statuses).map((key) => '<option value="' + key + '" ' + (key===status?'selected':'') + '>' + statuses[key] + '</option>').join('') +
+        '</select></div><div class="footnote">שינוי הסטטוס מתועד אוטומטית בהיסטוריית הפעולות.</div></div>' +
+        '<div class="detail-section"><h3>תיעוד שיחה או התכתבות</h3><textarea id="activityNote" class="control" placeholder="סכמו שיחה, מייל, מסמך שהתקבל או פעולה שהצוות ביצע..."></textarea><button class="btn btn-primary btn-small" data-action="add-note" data-id="' + escapeHTML(row.id) + '" style="margin-top:9px">שמור תיעוד בתיק</button></div>' +
+        '<div class="detail-section"><h3>היסטוריית טיפול והתכתבויות</h3><div class="timeline">' + activityHTML + '</div></div>';
+    }
+    function toIntlPhone(phone) {
+      let digits = String(phone || '').replace(/\D/g,'');
+      if (digits.startsWith('0')) digits = '972' + digits.slice(1);
+      return digits;
+    }
+    function stopActivities() { if (activityUnsub) activityUnsub(); activityUnsub = null; activityRows = []; }
+    function selectInbox(id) {
+      selectedType = 'inbox'; selectedId = id; stopActivities(); renderAll();
+    }
+    function selectLead(id) {
+      selectedType = 'lead'; selectedId = id; stopActivities(); activityRows = []; renderAll();
+      const q = firestore.query(firestore.collection(db,'crm_leads',id,'activities'),firestore.orderBy('createdAt','desc'));
+      activityUnsub = firestore.onSnapshot(q,(snap) => {
+        activityRows = snap.docs.map((d) => ({id:d.id,...d.data()}));
+        if (selectedType === 'lead' && selectedId === id) renderLeadDetail();
+      },(e) => showError('לא ניתן לטעון את היסטוריית הפעולות: ' + e.message));
+    }
+    async function addActivity(leadId,message,type,note) {
+      const ref = firestore.doc(db,'crm_leads',leadId);
+      const batch = firestore.writeBatch(db);
+      const activityRef = firestore.doc(firestore.collection(ref,'activities'));
+      batch.set(activityRef,{message,type:type||'action',note:note||'',actorEmail:currentUser.email,createdAt:firestore.serverTimestamp()});
+      batch.update(ref,{updatedAt:firestore.serverTimestamp(),lastActivityAt:firestore.serverTimestamp(),lastActivitySummary:message});
+      await batch.commit();
+    }
+    async function saveInquiry(id) {
+      const inquiry = inboxRows.find((x) => x.id === id);
+      if (!inquiry) return;
+      if (inquiry.savedLeadId) { selectLead(inquiry.savedLeadId); setTab('leads'); return; }
+      const d = normalized(inquiry);
+      if (!d.name || !d.phone) { showToast('חסרים שם או טלפון. אפשר לעדכן את הפנייה לפני השמירה.'); return; }
+      try {
+        const leadRef = firestore.doc(firestore.collection(db,'crm_leads'));
+        const activityRef = firestore.doc(firestore.collection(leadRef,'activities'));
+        const batch = firestore.writeBatch(db);
+        batch.set(leadRef,{
+          inquiryId:id,fullName:d.name,phone:d.phone,customerEmail:d.email,
+          topic:d.topic,bank:d.bank==='לא צוין'?'':d.bank,notes:d.notes||'',
+          details:d.details||'',status:'new',createdAt:inquiry.createdAt||firestore.serverTimestamp(),
+          savedAt:firestore.serverTimestamp(),updatedAt:firestore.serverTimestamp(),
+          lastActivityAt:firestore.serverTimestamp(),lastActivitySummary:'הפנייה נשמרה כליד',
+          assignedTo:'',source:'website'
+        });
+        batch.set(activityRef,{message:'הפנייה נשמרה כליד מתוך תיבת הפניות',type:'created',note:'נוצר תיק לקוח חדש. אפשר להתחיל לתעד את הטיפול כאן.',actorEmail:currentUser.email,createdAt:firestore.serverTimestamp()});
+        batch.update(firestore.doc(db,'leads',id),{savedLeadId:leadRef.id,savedAt:firestore.serverTimestamp()});
+        await batch.commit();
+        showToast('הפנייה נשמרה ברשימת הלידים ונפתח לה תיק לקוח.');
+        setTab('leads');
+        selectLead(leadRef.id);
+      } catch(e) {
+        showError('לא ניתן לשמור את הפנייה כליד: ' + e.message);
+      }
+    }
+    function showError(message) {
+      $('accessError').textContent = message;
+      $('accessError').classList.remove('hidden');
+    }
+    function openMail(lead,kind) {
+      const d = normalized(lead);
+      if (!d.email) { showToast('לא הוזנה כתובת דוא״ל ללקוח.'); return; }
+      let subject,body,log;
+      if (kind === 'thanks') {
+        subject = 'קיבלנו את פנייתך – יצחק וולף | ייעוץ וניהול משכנתאות';
+        body = 'שלום ' + d.name + ',\n\nתודה שפנית ליצחק וולף – ייעוץ וניהול משכנתאות.\n\nהפנייה שלך התקבלה, והיא עברה לשלב של בדיקה אנושית ראשונית של תיק המשכנתא. נבחן את הפרטים שהעברת וניצור איתך קשר להמשך.\n\nבברכה,\nצוות יצחק וולף\n053-415-4758';
+        log = 'נפתחה טיוטת מייל תודה וקבלת הפנייה';
+      } else {
+        subject = 'השלמת מסמכים לבדיקת המשכנתא – בקשת דוח יתרות';
+        body = 'שלום ' + d.name + ',\n\nכדי שנוכל להמשיך בבדיקה האנושית של תיק המשכנתא, נשמח לקבל דוח יתרות עדכני מהבנק ' + (d.bank && d.bank!=='לא צוין'?d.bank:'שבו מתנהלת המשכנתא') + '.\n\nאפשר להשיב למייל הזה ולצרף את הדוח בקובץ PDF.\n\nבהמשך נשלח לך הנחיות מדויקות להפקת הדוח לפי הבנק שלך.\n\nתודה,\nצוות יצחק וולף\n053-415-4758';
+        log = 'נפתחה טיוטת בקשה לקבלת דוח יתרות';
+      }
+      const url = 'mailto:' + encodeURIComponent(d.email) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+      window.location.href = url;
+      addActivity(lead.id,log,'email_draft','טיוטה נפתחה בתוכנת הדואר. יש לוודא שלוחצים גם על שליחה.');
+    }
+
+    document.addEventListener('click',async(e) => {
+      const button=e.target.closest('[data-action]');
+      if(!button)return;
+      const action=button.dataset.action, id=button.dataset.id;
+      if(action==='select-inbox'){selectInbox(id);return;}
+      if(action==='select-lead'){selectLead(id);return;}
+      if(action==='save-inquiry'){await saveInquiry(id);return;}
+      if(action==='open-saved'){setTab('leads');selectLead(id);return;}
+      if(action==='email-thanks'||action==='email-balance'){const lead=leadRows.find(x=>x.id===id);if(lead)openMail(lead,action==='email-thanks'?'thanks':'balance');return;}
+      if(action==='add-note'){
+        const note=$('activityNote').value.trim();if(!note){showToast('כתבו תחילה את סיכום השיחה או ההתכתבות.');return;}
+        try{await addActivity(id,'נוסף תיעוד צוות','note',note);$('activityNote').value='';showToast('התיעוד נשמר בתיק הלקוח.');}
+        catch(err){showError('לא ניתן לשמור את התיעוד: '+err.message);}return;
+      }
+      if(action==='log-whatsapp'){
+        const lead=leadRows.find(x=>x.id===id);if(lead)addActivity(id,'נפתח ערוץ WhatsApp ללקוח','whatsapp','נפתח קישור לשיחה. יש לתעד בנפרד את תוכן השיחה לאחר סיומה.').catch((err)=>showError(err.message));
+      }
+      if(action==='remove-manager'){
+        if(!canManage(currentUser?.email))return;
+        const email=button.dataset.email;
+        if(!confirm('להסיר את '+email+' מרשימת אנשי הצוות?'))return;
+        try{await firestore.deleteDoc(firestore.doc(db,'admins',email));showToast('איש הצוות הוסר.');}
+        catch(err){showError('לא ניתן להסיר את איש הצוות: '+err.message);}
+      }
+    });
+
+    document.addEventListener('change',async(e)=>{
+      if(e.target.id==='leadStatus'){
+        const id=e.target.dataset.id,newStatus=e.target.value,lead=leadRows.find(x=>x.id===id);
+        if(!lead)return;
+        const oldStatus=lead.status||'new';
+        if(oldStatus===newStatus)return;
+        try{
+          await firestore.updateDoc(firestore.doc(db,'crm_leads',id),{status:newStatus,updatedAt:firestore.serverTimestamp()});
+          await addActivity(id,'סטטוס עודכן: '+(statuses[oldStatus]||oldStatus)+' ← '+statuses[newStatus],'status','');
+          showToast('סטטוס הטיפול עודכן.');
+        }catch(err){showError('לא ניתן לעדכן סטטוס: '+err.message);}
+      }
+    });
+    $('searchInput').addEventListener('input',renderList);
+    $('statusFilter').addEventListener('change',renderList);
+    $('addManagerBtn').addEventListener('click',async()=>{
+      const email=$('managerEmail').value.trim().toLowerCase();
+      if(!canManage(currentUser?.email))return;
+      if(!/^[^\\s@]+@gmail\\.com$/.test(email)){showToast('יש להזין כתובת Gmail תקינה.');return;}
+      if(MANAGERS.map((x)=>x.toLowerCase()).includes(email)){showToast('החשבון הזה כבר מוגדר כמנהל-על.');return;}
+      try{await firestore.setDoc(firestore.doc(db,'admins',email),{addedBy:currentUser.email,addedAt:firestore.serverTimestamp()});$('managerEmail').value='';showToast('איש הצוות נוסף בהצלחה.');}
+      catch(err){showError('לא ניתן להוסיף איש צוות: '+err.message);}
+    });
+    $('loginBtn').addEventListener('click',async()=>{
+      try{await auth.signInWithPopup(auth,new (await import(CDN+'firebase-auth.js')).GoogleAuthProvider());}
+      catch(e){$('loginError').textContent='הכניסה לא הושלמה: '+e.message;}
+    });
+    $('logoutBtn').addEventListener('click',()=>auth.signOut(auth));
+
+    function subscribe(user) {
+      currentUser=user;
+      $('currentUser').textContent=user.email||'';
+      $('loginScreen').classList.add('hidden');$('app').classList.remove('hidden');
+      $('teamTab').classList.toggle('hidden',!canManage(user.email));
+      $('dateLabel').textContent=new Date().toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+      firestore.onSnapshot(firestore.query(firestore.collection(db,'leads'),firestore.orderBy('createdAt','desc')),(snap)=>{
+        inboxRows=snap.docs.map(d=>({id:d.id,...d.data()}));$('accessError').classList.add('hidden');renderAll();
+      },(e)=>showError('לא ניתן לטעון את תיבת הפניות. בדקו שפרסמתם את כללי האבטחה המעודכנים. '+e.message));
+      firestore.onSnapshot(firestore.query(firestore.collection(db,'crm_leads'),firestore.orderBy('updatedAt','desc')),(snap)=>{
+        leadRows=snap.docs.map(d=>({id:d.id,...d.data()}));renderAll();
+      },(e)=>showError('לא ניתן לטעון את רשימת הלידים. בדקו הרשאות וכללי אבטחה. '+e.message));
+      if(canManage(user.email)){
+        firestore.onSnapshot(firestore.collection(db,'admins'),(snap)=>{
+          teamRows=snap.docs.map(d=>({id:d.id,...d.data()}));
+          const fixed=MANAGERS.map(email=>'<li class="manager-row"><span class="manager-email">'+escapeHTML(email)+'</span><span class="badge b-done">מנהל-על</span></li>').join('');
+          const added=teamRows.filter(x=>!MANAGERS.map(y=>y.toLowerCase()).includes(x.id.toLowerCase())).map(x=>'<li class="manager-row"><span class="manager-email">'+escapeHTML(x.id)+'</span><button class="btn btn-danger btn-small" data-action="remove-manager" data-email="'+escapeHTML(x.id)+'">הסרה</button></li>').join('');
+          $('managerList').innerHTML=fixed+added;
+        },(e)=>showError('לא ניתן לטעון את רשימת הצוות: '+e.message));
+      }
+    }
+    const [{initializeApp}, A, F] = await Promise.all([
+      import(CDN+'firebase-app.js'),import(CDN+'firebase-auth.js'),import(CDN+'firebase-firestore.js')
+    ]);
+    firestore=F;
+    const appInstance=initializeApp(config);
+    auth=A.getAuth(appInstance);db=F.getFirestore(appInstance);
+    A.onAuthStateChanged(auth,(user)=>{
+      if(!user){currentUser=null;$('app').classList.add('hidden');$('loginScreen').classList.remove('hidden');}
+      else subscribe(user);
+    });
+  </script>
+</body>
+</html>
