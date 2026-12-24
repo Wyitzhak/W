@@ -45,7 +45,7 @@
     .welcome h1{margin:5px 0 4px;color:#fff;font-size:clamp(26px,3vw,36px);line-height:1.15}
     .welcome p{margin:0;color:rgba(255,255,255,.78);font-size:15px}
     .quick-date{color:#fff;font-size:13px;border:1px solid rgba(229,199,107,.3);background:rgba(255,255,255,.06);border-radius:999px;padding:9px 15px;white-space:nowrap}
-    .metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 22px}
+    .metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin:0 0 22px}
     .metric{background:#fff;border:1px solid rgba(27,59,95,.11);border-radius:22px;padding:17px 19px;box-shadow:0 8px 24px -18px rgba(15,35,58,.24);transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
     .metric:hover{transform:translateY(-3px);border-color:rgba(197,155,39,.65);box-shadow:0 20px 40px -18px rgba(26,49,74,.18)}
     .metric-top{display:flex;justify-content:space-between;align-items:center;color:var(--slate);font:700 13px 'Heebo',sans-serif}
@@ -105,6 +105,14 @@
     .note-row{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap}
     .note-row .control{flex:1;min-width:220px}
     .team-area{padding:22px;display:grid;grid-template-columns:1fr 1fr;gap:18px;background:linear-gradient(180deg,#fff 0%,#FAF8F5 100%)}
+    .followup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:15px}
+    .field-label{display:grid;gap:6px;color:var(--slate);font:700 12px 'Heebo',sans-serif;margin:11px 0}
+    .field-label .control{width:100%;min-width:0}
+    .mail-body{min-height:180px;white-space:pre-wrap}
+    .email-history{display:grid;gap:9px}
+    .email-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px;border-radius:14px;background:var(--cream);border:1px solid var(--line)}
+    .email-row strong{font:700 13px 'Heebo',sans-serif;color:var(--navy)}
+    .due-overdue{color:#A33B2F!important;font-weight:800}
     .team-card{border:1px solid rgba(27,59,95,.11);border-radius:24px;padding:22px;background:#fff;box-shadow:0 8px 24px -20px rgba(15,35,58,.35)}
     .team-card h3{font:800 19px 'Heebo',sans-serif;color:var(--navy);margin:0 0 8px}
     .team-card p{color:#647789;font-size:13px;line-height:1.75;margin:0 0 14px}
@@ -129,8 +137,8 @@
     .setting-status:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--gold)}
     .setting-status.on{background:#EAF0EC;color:#3B6853}.setting-status.on:before{background:#4F8667}
     .login-card .site-logo svg{width:min(285px,85%);height:auto}
-    @media(max-width:960px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.content-grid{grid-template-columns:1fr}.list-pane{border-left:0;border-bottom:1px solid rgba(27,59,95,.1)}.items{max-height:430px}.detail-pane{min-height:360px}}
-    @media(max-width:620px){.admin-header{padding:9px}.header-shell{height:60px;padding:5px 12px}.site-logo svg{width:175px}.user-pill{display:none}.page{padding:10px 10px 40px}.welcome{padding:24px 20px;border-radius:24px}.welcome{align-items:flex-start;flex-direction:column}.metrics{gap:9px}.metric{padding:14px;border-radius:18px}.metric-num{font-size:25px}.workspace{border-radius:22px}.workspace-head{padding:13px;align-items:stretch}.tabs{width:100%;border-radius:20px}.tab{flex:1;padding:9px 8px;font-size:12px}.toolbar{width:100%}.search,.control{min-width:0;flex:1}.content-grid{min-height:400px}.detail-pane{padding:17px 13px}.info-grid{grid-template-columns:1fr}.actions-grid{grid-template-columns:1fr}.team-area{grid-template-columns:1fr;padding:13px}.detail-title h2{font-size:21px}.setting-row{align-items:flex-start}}
+    @media(max-width:960px){.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.content-grid{grid-template-columns:1fr}.list-pane{border-left:0;border-bottom:1px solid rgba(27,59,95,.1)}.items{max-height:430px}.detail-pane{min-height:360px}}
+    @media(max-width:620px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.followup-grid{grid-template-columns:1fr}.admin-header{padding:9px}.header-shell{height:60px;padding:5px 12px}.site-logo svg{width:175px}.user-pill{display:none}.page{padding:10px 10px 40px}.welcome{padding:24px 20px;border-radius:24px}.welcome{align-items:flex-start;flex-direction:column}.metrics{gap:9px}.metric{padding:14px;border-radius:18px}.metric-num{font-size:25px}.workspace{border-radius:22px}.workspace-head{padding:13px;align-items:stretch}.tabs{width:100%;border-radius:20px}.tab{flex:1;padding:9px 8px;font-size:12px}.toolbar{width:100%}.search,.control{min-width:0;flex:1}.content-grid{min-height:400px}.detail-pane{padding:17px 13px}.info-grid{grid-template-columns:1fr}.actions-grid{grid-template-columns:1fr}.team-area{grid-template-columns:1fr;padding:13px}.detail-title h2{font-size:21px}.setting-row{align-items:flex-start}}
   </style>
 </head>
 <body>
@@ -179,7 +187,8 @@
       <section class="metrics">
         <div class="metric"><div class="metric-top"><span>פניות חדשות</span><span class="metric-icon">✉</span></div><div id="metricInbox" class="metric-num">0</div><div class="metric-foot">ממתינות למיון ושמירה</div></div>
         <div class="metric"><div class="metric-top"><span>לידים פעילים</span><span class="metric-icon">◎</span></div><div id="metricLeads" class="metric-num">0</div><div class="metric-foot">לקוחות שנשמרו להמשך טיפול</div></div>
-        <div class="metric"><div class="metric-top"><span>ממתינים למסמכים</span><span class="metric-icon">▤</span></div><div id="metricDocs" class="metric-num">0</div><div class="metric-foot">נדרשת השלמת דוח יתרות או מסמכים</div></div>
+        <div class="metric"><div class="metric-top"><span>מעקבים באיחור</span><span class="metric-icon">◷</span></div><div id="metricFollowups" class="metric-num">0</div><div class="metric-foot">משימות שמועדן כבר עבר</div></div>
+        <div class="metric"><div class="metric-top"><span>בתהליך מסמכים</span><span class="metric-icon">▤</span></div><div id="metricDocs" class="metric-num">0</div><div class="metric-foot">ממתינים למסמכים או קיבלו מסמכים</div></div>
         <div class="metric"><div class="metric-top"><span>הושלמו</span><span class="metric-icon">✓</span></div><div id="metricDone" class="metric-num">0</div><div class="metric-foot">טיפול שהסתיים</div></div>
       </section>
 
@@ -188,12 +197,13 @@
           <nav class="tabs">
             <button class="tab active" data-tab="inbox">תיבת פניות</button>
             <button class="tab" data-tab="leads">רשימת לידים</button>
+            <button class="tab" data-tab="followup">מעקב שוטף</button>
             <button class="tab" data-tab="team" id="teamTab">ניהול צוות</button>
             <button class="tab" data-tab="settings" id="settingsTab">הגדרות האתר</button>
           </nav>
           <div id="toolbar" class="toolbar">
             <input id="searchInput" class="control search" type="search" placeholder="חיפוש לפי שם, טלפון או בנק">
-            <select id="statusFilter" class="control"><option value="">כל הסטטוסים</option><option value="new">חדש</option><option value="contacted">נוצר קשר</option><option value="waiting_docs">ממתין למסמכים</option><option value="review">בבדיקה אנושית</option><option value="offer">הצעה נשלחה</option><option value="done">הושלם</option><option value="closed">לא רלוונטי</option></select>
+            <select id="statusFilter" class="control"><option value="">כל הסטטוסים</option><option value="new">פנייה חדשה</option><option value="contacted">נוצר קשר</option><option value="waiting_docs">ממתין למסמכים</option><option value="docs_received">מסמכים התקבלו</option><option value="review">בדיקת תיק</option><option value="offer">הצעה נשלחה</option><option value="waiting_client">ממתין להחלטת לקוח</option><option value="bank_process">בתהליך מול הבנק</option><option value="done">הושלם</option><option value="closed">נסגר / לא רלוונטי</option></select>
           </div>
         </div>
         <div id="accessError" class="error-banner hidden"></div>
@@ -281,14 +291,16 @@
     const CDN = 'https://www.gstatic.com/firebasejs/10.12.2/';
     const $ = (id) => document.getElementById(id);
     const statuses = {
-      new: 'חדש', contacted: 'נוצר קשר', waiting_docs: 'ממתין למסמכים',
-      review: 'בבדיקה אנושית', offer: 'הצעה נשלחה', done: 'הושלם', closed: 'לא רלוונטי'
+      new: 'פנייה חדשה', contacted: 'נוצר קשר', waiting_docs: 'ממתין למסמכים',
+      docs_received: 'מסמכים התקבלו', review: 'בדיקת תיק', offer: 'הצעה נשלחה',
+      waiting_client: 'ממתין להחלטת לקוח', bank_process: 'בתהליך מול הבנק',
+      done: 'הושלם', closed: 'נסגר / לא רלוונטי'
     };
-    const statusClass = {new:'b-new',contacted:'b-check',waiting_docs:'b-doc',review:'b-check',offer:'b-doc',done:'b-done',closed:'b-muted'};
-    let auth, db, firestore, currentUser = null;
-    let inboxRows = [], leadRows = [], teamRows = [];
+    const statusClass = {new:'b-new',contacted:'b-check',waiting_docs:'b-doc',docs_received:'b-done',review:'b-check',offer:'b-doc',waiting_client:'b-check',bank_process:'b-doc',done:'b-done',closed:'b-muted'};
+    let auth, db, firestore, functionsSDK, functionsInstance, currentUser = null;
+    let inboxRows = [], leadRows = [], teamRows = [], emailRows = [];
     let activeTab = 'inbox', selectedType = '', selectedId = '';
-    let activityUnsub = null, dataUnsubs = [], activityRows = [], toastTimer = null, whatsappEnabled = false;
+    let activityUnsub = null, emailUnsub = null, dataUnsubs = [], activityRows = [], toastTimer = null, whatsappEnabled = false;
 
     const escapeHTML = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const dateText = (value) => {
@@ -326,16 +338,28 @@
     });
     const canManage = (email) => MANAGERS.map((x) => x.toLowerCase()).includes((email || '').toLowerCase());
     const getSelectedLead = () => leadRows.find((x) => x.id === selectedId);
+    const toDateInput = (value) => {
+      if (!value) return '';
+      const date = value.toDate ? value.toDate() : new Date(value);
+      if (isNaN(date.getTime())) return '';
+      const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+      return local.toISOString().slice(0,10);
+    };
+    const asDate = (value) => value?.toDate ? value.toDate() : (value ? new Date(value) : null);
+    const isOverdue = (lead) => {
+      const due = asDate(lead.followUpAt);
+      return !!due && !['done','closed'].includes(lead.status || 'new') && due < new Date(new Date().setHours(0,0,0,0));
+    };
 
     function setTab(tab) {
       activeTab = tab;
       document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-      const dataTab = tab === 'inbox' || tab === 'leads';
+      const dataTab = ['inbox','leads','followup'].includes(tab);
       $('workArea').classList.toggle('hidden', !dataTab);
       $('teamArea').classList.toggle('hidden', tab !== 'team');
       $('settingsArea').classList.toggle('hidden', tab !== 'settings');
       $('toolbar').classList.toggle('hidden', !dataTab);
-      $('listTitle').textContent = tab === 'inbox' ? 'פניות שהתקבלו' : 'לקוחות שנשמרו כלידים';
+      $('listTitle').textContent = tab === 'inbox' ? 'פניות שהתקבלו' : tab === 'followup' ? 'מעקב ומשימות פתוחות' : 'לקוחות שנשמרו כלידים';
       selectedType = '';
       selectedId = '';
       stopActivities();
@@ -349,7 +373,8 @@
     function renderMetrics() {
       $('metricInbox').textContent = inboxRows.filter((x) => !x.savedLeadId).length;
       $('metricLeads').textContent = leadRows.filter((x) => !['done','closed'].includes(x.status || 'new')).length;
-      $('metricDocs').textContent = leadRows.filter((x) => x.status === 'waiting_docs').length;
+      $('metricFollowups').textContent = leadRows.filter(isOverdue).length;
+      $('metricDocs').textContent = leadRows.filter((x) => ['waiting_docs','docs_received'].includes(x.status)).length;
       $('metricDone').textContent = leadRows.filter((x) => x.status === 'done').length;
     }
     function renderAll() {
@@ -365,10 +390,16 @@
     function currentItems() {
       const search = $('searchInput').value.trim().toLowerCase();
       const filter = $('statusFilter').value;
-      const rows = activeTab === 'inbox' ? inboxRows.filter((x) => !x.savedLeadId) : leadRows.filter((x) => !filter || (x.status || 'new') === filter);
+      let rows = activeTab === 'inbox'
+        ? inboxRows.filter((x) => !x.savedLeadId)
+        : leadRows.filter((x) => !filter || (x.status || 'new') === filter);
+      if (activeTab === 'followup') {
+        rows = rows.filter((x) => x.followUpAt && !['done','closed'].includes(x.status || 'new'))
+          .sort((a,b) => (asDate(a.followUpAt)?.getTime() || Infinity) - (asDate(b.followUpAt)?.getTime() || Infinity));
+      }
       return rows.filter((x) => {
         const d = normalized(x);
-        const all = [d.name,d.phone,d.email,d.topic,d.bank,d.details].join(' ').toLowerCase();
+        const all = [d.name,d.phone,d.email,d.topic,d.bank,d.details,x.nextAction||'',x.assignedTo||''].join(' ').toLowerCase();
         return !search || all.includes(search);
       });
     }
@@ -382,13 +413,14 @@
         const selected = selectedId === x.id && selectedType === (activeTab === 'inbox' ? 'inbox' : 'lead');
         const status = activeTab === 'inbox' ? '<span class="badge b-new">פנייה חדשה</span>' : '<span class="badge ' + (statusClass[x.status || 'new'] || 'b-muted') + '">' + escapeHTML(statuses[x.status || 'new'] || 'חדש') + '</span>';
         const savedMark = x.savedLeadId ? '<span class="badge b-done">נשמר כליד</span>' : '';
-        const excerpt = (activeTab === 'leads' ? (x.lastActivitySummary || d.notes || d.details) : (d.notes || d.details)) || 'לא נכתבה הערה נוספת';
+        const excerpt = (activeTab === 'inbox' ? (d.notes || d.details) : (x.nextAction || x.lastActivitySummary || d.notes || d.details)) || 'לא נכתבה הערה נוספת';
+        const due = x.followUpAt ? '<div class="item-meta ' + (isOverdue(x) ? 'due-overdue' : '') + '">מעקב: ' + escapeHTML(dateText(x.followUpAt)) + (x.nextAction ? ' · ' + escapeHTML(x.nextAction) : '') + '</div>' : '';
         const action = activeTab === 'inbox'
           ? '<div class="item-actions"><button class="btn btn-gold btn-small" data-action="save-inquiry" data-id="' + id + '">＋ שמור כליד</button><button class="btn btn-soft btn-small" data-action="select-inbox" data-id="' + id + '">פתיחת פנייה</button></div>'
           : '<div class="item-actions"><button class="btn btn-soft btn-small" data-action="select-lead" data-id="' + id + '">פתיחת תיק לקוח</button></div>';
         return '<article class="item ' + (selected?'selected':'') + '" data-action="' + (activeTab === 'inbox'?'select-inbox':'select-lead') + '" data-id="' + id + '">' +
           '<div class="item-top"><div><div class="item-name">' + escapeHTML(d.name) + '</div><div class="item-meta">' + escapeHTML(d.phone || 'טלפון לא הוזן') + ' · ' + escapeHTML(d.bank) + '</div></div><div>' + status + '</div></div>' +
-          '<div class="item-snippet">' + escapeHTML(excerpt) + '</div><div class="item-meta">התקבל: ' + escapeHTML(dateText(d.createdAt)) + '</div>' + savedMark + action + '</article>';
+          '<div class="item-snippet">' + escapeHTML(excerpt) + '</div><div class="item-meta">נוצר: ' + escapeHTML(dateText(d.createdAt)) + '</div>' + due + savedMark + action + '</article>';
       }).join('') : '<div class="empty" style="min-height:220px"><div><div class="empty-symbol">✓</div><h3>' + (activeTab==='inbox'?'אין פניות חדשות':'עדיין אין לידים שמורים') + '</h3><p>' + (activeTab==='inbox'?'פניות חדשות מהאתר יופיעו כאן.':'שמרו פנייה מתיבת הפניות כדי לפתוח תיק לקוח.') + '</p></div></div>';
     }
     function infoCell(label,value) {
@@ -418,22 +450,102 @@
         '<div class="activity"><div class="activity-title">' + escapeHTML(a.message || a.type || 'פעולה') + '</div><div class="activity-meta">' + escapeHTML(dateText(a.createdAt)) + ' · ' + escapeHTML(a.actorEmail || '') + '</div>' +
         (a.note ? '<div class="activity-text">' + escapeHTML(a.note) + '</div>' : '') + '</div>'
       ).join('') : '<p class="activity-text">עדיין אין תיעוד. אחרי כל שיחה או פעולה מומלץ להוסיף כאן סיכום קצר.</p>';
+      const emailHTML = emailRows.length ? emailRows.slice().sort((a,b) => (asDate(b.createdAt)?.getTime()||0)-(asDate(a.createdAt)?.getTime()||0)).map((mail) => {
+        const state = mail.status === 'sent' ? 'נשלח בהצלחה' : mail.status === 'failed' ? 'השליחה נכשלה' : 'בתהליך שליחה';
+        const cls = mail.status === 'sent' ? 'b-done' : mail.status === 'failed' ? 'b-muted' : 'b-check';
+        return '<div class="email-row"><div><strong>' + escapeHTML(mail.subject || 'ללא נושא') + '</strong><div class="activity-meta">' + escapeHTML(mail.to || d.email) + ' · ' + escapeHTML(dateText(mail.sentAt || mail.createdAt)) + '</div>' +
+          (mail.error ? '<div class="activity-text">' + escapeHTML(mail.error) + '</div>' : '') + '</div><span class="badge ' + cls + '">' + state + '</span></div>';
+      }).join('') : '<p class="activity-text">עדיין לא נשלחו מיילים מתוך המערכת.</p>';
+      const assignees = [...new Set([...MANAGERS,...teamRows.map((x)=>x.id)])].filter(Boolean);
+      const assigneeOptions = '<option value="">לא הוקצה</option>' + assignees.map((email) => '<option value="' + escapeHTML(email) + '" ' + (row.assignedTo===email?'selected':'') + '>' + escapeHTML(email) + '</option>').join('');
+      const template = composeTemplate(row,'thanks');
       const bankLine = d.bank && d.bank !== 'לא צוין' ? ' · ' + d.bank : '';
       $('detailPane').innerHTML =
         '<div class="detail-title"><div><h2>' + escapeHTML(d.name) + '</h2><p>תיק לקוח' + escapeHTML(bankLine) + ' · נוצר ' + escapeHTML(dateText(row.createdAt)) + '</p></div><span class="badge ' + (statusClass[status]||'b-muted') + '">' + escapeHTML(statuses[status]||'חדש') + '</span></div>' +
         '<div class="detail-section"><h3>פרטי הלקוח</h3><div class="info-grid">' +
         infoCell('טלפון',d.phone) + infoCell('דוא״ל',d.email) + infoCell('בנק',d.bank) + infoCell('נושא',d.topic) +
         '</div></div>' +
-        '<div class="detail-section"><h3>פעולות מהירות</h3><div class="actions-grid">' +
-        '<button class="btn btn-primary" data-action="email-thanks" data-id="' + escapeHTML(row.id) + '" ' + (!d.email?'disabled':'') + '>✉ פתיחת טיוטת מייל תודה</button>' +
-        '<button class="btn btn-gold" data-action="email-balance" data-id="' + escapeHTML(row.id) + '" ' + (!d.email?'disabled':'') + '>▤ טיוטת בקשת דוח יתרות</button>' +
-        '<a class="btn btn-soft" href="' + (d.phone?'tel:' + escapeHTML(d.phone.replace(/[^+0-9]/g,'')):'#') + '" data-action="log-call" data-id="' + escapeHTML(row.id) + '">☎ התקשרות ללקוח</a>' +
-        '</div><p class="footnote">פעולות המייל פותחות טיוטה מוכנה בתוכנת הדואר שלך. כדי לשלוח אוטומטית מתוך המערכת יידרש חיבור שירות דוא״ל ייעודי.</p></div>' +
-        '<div class="detail-section"><h3>ניהול התקדמות</h3><div class="status-row"><label for="leadStatus">שלב הטיפול</label><select id="leadStatus" class="control" data-id="' + escapeHTML(row.id) + '">' +
+        '<div class="detail-section"><h3>התקדמות ומעקב</h3><div class="status-row"><label for="leadStatus">שלב הטיפול</label><select id="leadStatus" class="control" data-id="' + escapeHTML(row.id) + '">' +
         Object.keys(statuses).map((key) => '<option value="' + key + '" ' + (key===status?'selected':'') + '>' + statuses[key] + '</option>').join('') +
-        '</select></div><div class="footnote">שינוי הסטטוס מתועד אוטומטית בהיסטוריית הפעולות.</div></div>' +
-        '<div class="detail-section"><h3>תיעוד שיחה או התכתבות</h3><textarea id="activityNote" class="control" placeholder="סכמו שיחה, מייל, מסמך שהתקבל או פעולה שהצוות ביצע..."></textarea><button class="btn btn-primary btn-small" data-action="add-note" data-id="' + escapeHTML(row.id) + '" style="margin-top:9px">שמור תיעוד בתיק</button></div>' +
-        '<div class="detail-section"><h3>היסטוריית טיפול והתכתבויות</h3><div class="timeline">' + activityHTML + '</div></div>';
+        '</select></div><div class="followup-grid">' +
+        '<label class="field-label">הפעולה הבאה<input id="nextAction" class="control" value="' + escapeHTML(row.nextAction||'') + '" placeholder="לדוגמה: להתקשר ולבקש דוח יתרות"></label>' +
+        '<label class="field-label">מועד למעקב<input id="followUpDate" class="control" type="date" value="' + toDateInput(row.followUpAt) + '"></label>' +
+        '<label class="field-label">אחראי על התיק<select id="leadAssignee" class="control">' + assigneeOptions + '</select></label>' +
+        '<label class="field-label">עדיפות<select id="leadPriority" class="control"><option value="normal" ' + (row.priority!=='high'?'selected':'') + '>רגילה</option><option value="high" ' + (row.priority==='high'?'selected':'') + '>גבוהה</option></select></label>' +
+        '</div><button class="btn btn-primary btn-small" data-action="save-followup" data-id="' + escapeHTML(row.id) + '" style="margin-top:12px">שמירת התקדמות ומשימת מעקב</button>' +
+        '<p class="footnote">כל עדכון נשמר בתיק ומתועד בהיסטוריית הפעולות. תיקים שמועד המעקב שלהם עבר מסומנים ברשימת המעקב.</p></div>' +
+        '<div class="detail-section"><h3>שליחת מייל ללקוח</h3>' +
+        '<label class="field-label">תבנית הודעה<select id="emailTemplate" class="control"><option value="thanks">תודה על הפנייה</option><option value="docs">בקשת מסמכים</option><option value="update">עדכון התקדמות</option><option value="custom">ניסוח חופשי</option></select></label>' +
+        '<label class="field-label">נושא המייל<input id="emailSubject" class="control" value="' + escapeHTML(template.subject) + '"></label>' +
+        '<label class="field-label">תוכן המייל<textarea id="emailBody" class="control mail-body">' + escapeHTML(template.body) + '</textarea></label>' +
+        '<button class="btn btn-gold" data-action="send-email" data-id="' + escapeHTML(row.id) + '">✉ שליחת מייל מתוך המערכת</button>' +
+        '<p class="footnote">השליחה מתבצעת דרך שרת מאובטח. המערכת תציג אם המייל נשלח או אם השליחה נכשלה.</p></div>' +
+        '<div class="detail-section"><h3>היסטוריית מיילים</h3><div class="email-history">' + emailHTML + '</div></div>' +
+        '<div class="detail-section"><h3>תיעוד שיחה או פעולה</h3><textarea id="activityNote" class="control" placeholder="סכמו שיחה, מייל, מסמך שהתקבל או פעולה שהצוות ביצע..."></textarea><button class="btn btn-primary btn-small" data-action="add-note" data-id="' + escapeHTML(row.id) + '" style="margin-top:9px">שמירת תיעוד בתיק</button></div>' +
+        '<div class="detail-section"><h3>היסטוריית טיפול</h3><div class="timeline">' + activityHTML + '</div></div>';
+    }
+    function composeTemplate(lead,kind) {
+      const d = normalized(lead);
+      if (kind === 'docs') return {
+        subject:'השלמת מסמכים לבדיקת המשכנתא',
+        body:'שלום ' + d.name + ',\\n\\nכדי שנוכל להתקדם בבדיקת תיק המשכנתא, נשמח לקבל דוח יתרות עדכני מהבנק ' + (d.bank && d.bank!=='לא צוין'?d.bank:'שבו מתנהלת המשכנתא') + '.\\n\\nאפשר להשיב למייל הזה ולצרף את הדוח בקובץ PDF.\\n\\nתודה,\\nצוות יצחק וולף\\n053-415-4758'
+      };
+      if (kind === 'update') return {
+        subject:'עדכון לגבי הטיפול בתיק המשכנתא',
+        body:'שלום ' + d.name + ',\\n\\nרצינו לעדכן שאנחנו ממשיכים בטיפול בתיק המשכנתא שלך.\\n\\n' + (lead.nextAction ? 'השלב הבא: ' + lead.nextAction + '.\\n\\n' : '') + 'נעדכן אותך בכל התפתחות נוספת.\\n\\nבברכה,\\nצוות יצחק וולף\\n053-415-4758'
+      };
+      if (kind === 'custom') return {subject:'',body:'שלום ' + d.name + ',\\n\\n'};
+      return {
+        subject:'קיבלנו את פנייתך – יצחק וולף | ייעוץ וניהול משכנתאות',
+        body:'שלום ' + d.name + ',\\n\\nתודה שפנית ליצחק וולף – ייעוץ וניהול משכנתאות. הפנייה שלך התקבלה ואנחנו מתחילים בבדיקה ראשונית של הפרטים.\\n\\nניצור איתך קשר להמשך.\\n\\nבברכה,\\nצוות יצחק וולף\\n053-415-4758'
+      };
+    }
+    function applyEmailTemplate() {
+      const lead = getSelectedLead();
+      if (!lead) return;
+      const template = composeTemplate(lead,$('emailTemplate').value);
+      $('emailSubject').value = template.subject;
+      $('emailBody').value = template.body;
+    }
+    async function saveLeadFollowup(id) {
+      const lead = leadRows.find((x)=>x.id===id);
+      if (!lead) throw new Error('תיק הלקוח לא נמצא.');
+      const dateValue = $('followUpDate').value;
+      const dueDate = dateValue ? new Date(dateValue + 'T12:00:00') : null;
+      if (dueDate && isNaN(dueDate.getTime())) throw new Error('תאריך המעקב אינו תקין.');
+      const nextAction = $('nextAction').value.trim();
+      const assignedTo = $('leadAssignee').value;
+      const priority = $('leadPriority').value;
+      const leadRef = firestore.doc(db,'crm_leads',id);
+      const activityRef = firestore.doc(firestore.collection(leadRef,'activities'));
+      const batch = firestore.writeBatch(db);
+      const summary = nextAction ? 'משימת מעקב: ' + nextAction : 'עודכנו פרטי המעקב';
+      batch.update(leadRef,{
+        nextAction,followUpAt:dueDate?firestore.Timestamp.fromDate(dueDate):null,
+        assignedTo,priority,updatedAt:firestore.serverTimestamp(),
+        lastActivityAt:firestore.serverTimestamp(),lastActivitySummary:summary
+      });
+      batch.set(activityRef,{
+        message:'עודכנו פרטי ההתקדמות והמעקב',type:'followup',
+        note:[nextAction ? 'הפעולה הבאה: '+nextAction : '',dateValue ? 'מועד: '+dateValue : 'לא נקבע מועד',assignedTo ? 'אחראי: '+assignedTo : 'לא הוקצה אחראי','עדיפות: '+(priority==='high'?'גבוהה':'רגילה')].filter(Boolean).join(' · '),
+        actorEmail:currentUser.email,createdAt:firestore.serverTimestamp()
+      });
+      await batch.commit();
+      showToast('ההתקדמות ומשימת המעקב נשמרו.');
+    }
+    async function sendLeadEmail(id) {
+      const lead = leadRows.find((x)=>x.id===id);
+      if (!lead) throw new Error('תיק הלקוח לא נמצא.');
+      const recipient = normalized(lead).email.trim();
+      const subject = $('emailSubject').value.trim();
+      const body = $('emailBody').value.trim();
+      if (!recipient) throw new Error('לא הוזנה כתובת דוא״ל ללקוח.');
+      if (!subject || !body) throw new Error('יש למלא נושא ותוכן למייל.');
+      if (!functionsSDK || !functionsInstance) throw new Error('שירות שליחת המייל עדיין לא הופעל.');
+      const requestId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'mail-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+      const send = functionsSDK.httpsCallable(functionsInstance,'sendCrmEmail');
+      await send({leadId:id,subject,body,requestId});
+      showToast('המייל נשלח בהצלחה ל-' + recipient + '.');
     }
     function toIntlPhone(phone) {
       let digits = String(phone || '').replace(/\D/g,'');
@@ -441,21 +553,28 @@
       return digits;
     }
     function stopActivities() { if (activityUnsub) activityUnsub(); activityUnsub = null; activityRows = []; }
+    function stopEmailMessages() { if (emailUnsub) emailUnsub(); emailUnsub = null; emailRows = []; }
     function clearSubscriptions() {
       dataUnsubs.forEach((unsubscribe) => { try { unsubscribe(); } catch (e) { console.warn('Subscription cleanup failed:', e); } });
       dataUnsubs = [];
       stopActivities();
+      stopEmailMessages();
     }
     function selectInbox(id) {
-      selectedType = 'inbox'; selectedId = id; stopActivities(); renderAll();
+      selectedType = 'inbox'; selectedId = id; stopActivities(); stopEmailMessages(); renderAll();
     }
     function selectLead(id) {
-      selectedType = 'lead'; selectedId = id; stopActivities(); activityRows = []; renderAll();
+      selectedType = 'lead'; selectedId = id; stopActivities(); stopEmailMessages(); activityRows = []; renderAll();
       const q = firestore.query(firestore.collection(db,'crm_leads',id,'activities'),firestore.orderBy('createdAt','desc'));
       activityUnsub = firestore.onSnapshot(q,(snap) => {
         activityRows = snap.docs.map((d) => ({id:d.id,...d.data()}));
         if (selectedType === 'lead' && selectedId === id) renderLeadDetail();
       },(e) => showError('לא ניתן לטעון את היסטוריית הפעולות: ' + e.message));
+      const mailQuery = firestore.collection(db,'crm_leads',id,'email_messages');
+      emailUnsub = firestore.onSnapshot(mailQuery,(snap) => {
+        emailRows = snap.docs.map((d) => ({id:d.id,...d.data()}));
+        if (selectedType === 'lead' && selectedId === id) renderLeadDetail();
+      },(e) => showError('לא ניתן לטעון את היסטוריית המיילים: ' + e.message));
     }
     async function addActivity(leadId,message,type,note) {
       const ref = firestore.doc(db,'crm_leads',leadId);
@@ -561,6 +680,15 @@
           openMail(lead, action === 'email-thanks' ? 'thanks' : 'balance');
           return;
         }
+        if (action === 'save-followup') {
+          await saveLeadFollowup(id);
+          return;
+        }
+        if (action === 'send-email') {
+          showToast('מעביר את המייל לשליחה…');
+          await sendLeadEmail(id);
+          return;
+        }
         if (action === 'add-note') {
           const note = $('activityNote')?.value.trim();
           if (!note) { showToast('כתבו תחילה את סיכום השיחה או ההתכתבות.'); return; }
@@ -614,6 +742,9 @@
     });
     $('searchInput').addEventListener('input',renderList);
     $('statusFilter').addEventListener('change',renderList);
+    document.addEventListener('change',(event) => {
+      if (event.target?.id === 'emailTemplate') applyEmailTemplate();
+    });
 
     const paintWhatsAppSetting = () => {
       $('whatsappEnabledSwitch').checked = whatsappEnabled;
@@ -694,12 +825,15 @@
         },(e)=>showError('לא ניתן לטעון את רשימת הצוות: '+e.message)));
       }
     }
-    const [{initializeApp}, A, F] = await Promise.all([
-      import(CDN+'firebase-app.js'),import(CDN+'firebase-auth.js'),import(CDN+'firebase-firestore.js')
+    const [{initializeApp}, A, F, Functions] = await Promise.all([
+      import(CDN+'firebase-app.js'),import(CDN+'firebase-auth.js'),
+      import(CDN+'firebase-firestore.js'),import(CDN+'firebase-functions.js')
     ]);
     firestore=F;
+    functionsSDK=Functions;
     const appInstance=initializeApp(config);
     auth=A.getAuth(appInstance);db=F.getFirestore(appInstance);
+    functionsInstance=Functions.getFunctions(appInstance,'europe-west1');
     A.onAuthStateChanged(auth,(user)=>{
       if(!user){
         clearSubscriptions();
