@@ -726,7 +726,15 @@
 <label><span>לכמה שנים לקחתם<output data-for="ncTotal" data-unit="y" dir="auto">25 שנים</output></span><input id="ncTotal" type="range" min="4" max="30" step="1" value="25" class="brand-slider"></label>
 <label><span>כמה שנים נשארו לכם<output data-for="ncLeft" data-unit="y" dir="auto">20 שנים</output></span><input id="ncLeft" type="range" min="1" max="30" step="1" value="20" class="brand-slider"></label>
 <label><span>החזר חודשי נוכחי<output data-for="ncPay" data-unit="₪" dir="auto">₪6,000</output></span><input id="ncPay" type="range" min="1000" max="30000" step="100" value="6000" class="brand-slider"></label>
-<label class="bank-field"><span>באיזה בנק מתנהלת המשכנתא?</span><select id="ncBank" class="w-full px-4 py-3 rounded-2xl border border-navy/15 bg-cream focus:bg-white focus:border-gold focus:outline-none transition">`+bankOptions+`</select></label>
+<label class="bank-field"><span>באיזה בנק מתנהלת המשכנתא?</span><select id="ncBank" class="w-full px-4 py-3 rounded-2xl border border-navy/15 bg-cream focus:bg-white focus:border-gold focus:outline-none transition"><option value="">בחרו את הבנק</option>
+                    <option value="מזרחי טפחות">מזרחי טפחות</option>
+                    <option value="לאומי">בנק לאומי</option>
+                    <option value="הפועלים">בנק הפועלים</option>
+                    <option value="דיסקונט">בנק דיסקונט</option>
+                    <option value="הבינלאומי">הבנק הבינלאומי</option>
+                    <option value="מרכנתיל">בנק מרכנתיל</option>
+                    <option value="בנק ירושלים">בנק ירושלים</option>
+                    <option value="אחר / לא בטוח">אחר / לא בטוח</option></select></label>
 <button type="button" id="ncGo">בדיקה</button>
 <div id="ncResult" aria-live="polite" hidden><p id="ncText"></p><button type="button" id="ncLead">השאירו פרטים לבדיקה</button></div>
 <small>התוצאה היא הערכה ראשונית של מנוע חישוב לפי כללים מוגדרים ונתונים שהזנתם. היא אינה ייעוץ ואינה מבטיחה חיסכון. ביצוע מיחזור מתומחר בנפרד.</small>
