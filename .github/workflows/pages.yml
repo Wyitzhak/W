@@ -5,8 +5,8 @@ on:
     branches:
       - main
     paths:
-      - 'site-data-*.txt'
-      - '.github/workflows/pages.yml'
+      - 'site-update-trigger.txt'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -27,27 +27,48 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Rebuild the original HTML
+      - name: Restore the five website files from the update package
         run: |
           python - <<'PY'
           import base64
           import gzip
+          import io
+          import tarfile
           from pathlib import Path
 
-          names = [f"site-data-{i}.txt" for i in range(4)]
-          encoded = "".join(Path(name).read_text(encoding="utf-8").strip() for name in names)
-          html = gzip.decompress(base64.b64decode(encoded))
-          Path("index.html").write_bytes(html)
-          print(f"Rebuilt index.html ({len(html)} bytes)")
+          encoded = "".join(
+              Path(f"site-update-{i}.txt").read_text(encoding="utf-8").strip()
+              for i in range(11)
+          )
+          archive_bytes = gzip.decompress(base64.b64decode(encoded))
+          expected = {
+              "index.html",
+              "auth.js",
+              "admin.html",
+              "firebase-config.js",
+              "firestore.rules",
+          }
+          with tarfile.open(fileobj=io.BytesIO(archive_bytes), mode="r:") as archive:
+              for name in expected:
+                  member = archive.getmember(name)
+                  if not member.isfile():
+                      raise RuntimeError(f"{name} is not a regular file")
+                  source = archive.extractfile(member)
+                  if source is None:
+                      raise RuntimeError(f"Could not read {name}")
+                  Path(name).write_bytes(source.read())
+          print("Restored:", ", ".join(sorted(expected)))
           PY
 
-      - name: Save homepage in repository
+      - name: Save website files in the repository
         run: |
+          rm -f site-update-[0-9]*.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html
+          git add index.html auth.js admin.html firebase-config.js firestore.rules
+          git add -u site-update-[0-9]*.txt
           if ! git diff --cached --quiet; then
-            git commit -m "Build website homepage"
+            git commit -m "Update website and add Firebase login files"
             git push
           fi
 
@@ -60,6 +81,9 @@ jobs:
         run: |
           mkdir -p public
           cp index.html public/index.html
+          cp admin.html public/admin.html
+          cp auth.js public/auth.js
+          cp firebase-config.js public/firebase-config.js
 
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
