@@ -489,7 +489,7 @@
         '<label class="field-label">נושא המייל<input id="emailSubject" class="control" value="' + escapeHTML(template.subject) + '"></label>' +
         '<label class="field-label">תוכן המייל<textarea id="emailBody" class="control mail-body">' + escapeHTML(template.body) + '</textarea></label>' +
         '<button class="btn btn-gold" data-action="send-email" data-id="' + escapeHTML(row.id) + '">✉ שליחת מייל מתוך המערכת</button>' +
-        '<p class="footnote">השליחה מתבצעת דרך שרת מאובטח. המערכת תציג אם המייל נשלח או אם השליחה נכשלה.</p></div>' +
+        '<p class="footnote">לאחר הפעלה חד־פעמית של שירות הדואר, המייל יישלח דרך שרת מאובטח והמערכת תציג אם השליחה הצליחה או נכשלה. <a href="https://github.com/Wyitzhak/W/blob/main/CRM_SETUP.md" target="_blank" rel="noopener">מדריך הפעלת השליחה</a>.</p></div>' +
         '<div class="detail-section"><h3>היסטוריית מיילים</h3><div id="emailHistory" class="email-history">' + emailHTML + '</div></div>' +
         '<div class="detail-section"><h3>תיעוד שיחה או פעולה</h3><textarea id="activityNote" class="control" placeholder="סכמו שיחה, מייל, מסמך שהתקבל או פעולה שהצוות ביצע..."></textarea><button class="btn btn-primary btn-small" data-action="add-note" data-id="' + escapeHTML(row.id) + '" style="margin-top:9px">שמירת תיעוד בתיק</button></div>' +
         '<div class="detail-section"><h3>היסטוריית טיפול</h3><div class="timeline">' + activityHTML + '</div></div>';
