@@ -285,7 +285,7 @@
         const selected = selectedId === x.id && selectedType === (activeTab === 'inbox' ? 'inbox' : 'lead');
         const status = activeTab === 'inbox' ? '<span class="badge b-new">פנייה חדשה</span>' : '<span class="badge ' + (statusClass[x.status || 'new'] || 'b-muted') + '">' + escapeHTML(statuses[x.status || 'new'] || 'חדש') + '</span>';
         const savedMark = x.savedLeadId ? '<span class="badge b-done">נשמר כליד</span>' : '';
-        const excerpt = (d.notes || d.details || 'לא נכתבה הערה נוספת').slice(0,130);
+        const excerpt = (activeTab === 'leads' ? (x.lastActivitySummary || d.notes || d.details) : (d.notes || d.details)) || 'לא נכתבה הערה נוספת';
         const action = activeTab === 'inbox'
           ? '<div class="item-actions"><button class="btn btn-gold btn-small" data-action="save-inquiry" data-id="' + id + '">＋ שמור כליד</button><button class="btn btn-soft btn-small" data-action="select-inbox" data-id="' + id + '">פתיחת פנייה</button></div>'
           : '<div class="item-actions"><button class="btn btn-soft btn-small" data-action="select-lead" data-id="' + id + '">פתיחת תיק לקוח</button></div>';
@@ -367,7 +367,7 @@
     async function saveInquiry(id) {
       const inquiry = inboxRows.find((x) => x.id === id);
       if (!inquiry) return;
-      if (inquiry.savedLeadId) { selectLead(inquiry.savedLeadId); setTab('leads'); return; }
+      if (inquiry.savedLeadId) { setTab('leads'); selectLead(inquiry.savedLeadId); return; }
       const d = normalized(inquiry);
       if (!d.name || !d.phone) { showToast('חסרים שם או טלפון. אפשר לעדכן את הפנייה לפני השמירה.'); return; }
       try {
@@ -396,7 +396,7 @@
       $('accessError').textContent = message;
       $('accessError').classList.remove('hidden');
     }
-    function openMail(lead,kind) {
+    async function openMail(lead,kind) {
       const d = normalized(lead);
       if (!d.email) { showToast('לא הוזנה כתובת דוא״ל ללקוח.'); return; }
       let subject,body,log;
@@ -410,8 +410,8 @@
         log = 'נפתחה טיוטת בקשה לקבלת דוח יתרות';
       }
       const url = 'mailto:' + encodeURIComponent(d.email) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+      await addActivity(lead.id,log,'email_draft','טיוטה נפתחה בתוכנת הדואר. יש לוודא שלוחצים גם על שליחה.');
       window.location.href = url;
-      addActivity(lead.id,log,'email_draft','טיוטה נפתחה בתוכנת הדואר. יש לוודא שלוחצים גם על שליחה.');
     }
 
     document.addEventListener('click',async(e) => {
@@ -422,7 +422,7 @@
       if(action==='select-lead'){selectLead(id);return;}
       if(action==='save-inquiry'){await saveInquiry(id);return;}
       if(action==='open-saved'){setTab('leads');selectLead(id);return;}
-      if(action==='email-thanks'||action==='email-balance'){const lead=leadRows.find(x=>x.id===id);if(lead)openMail(lead,action==='email-thanks'?'thanks':'balance');return;}
+      if(action==='email-thanks'||action==='email-balance'){const lead=leadRows.find(x=>x.id===id);if(lead)openMail(lead,action==='email-thanks'?'thanks':'balance').catch((err)=>showError('לא ניתן לפתוח טיוטת מייל: '+err.message));return;}
       if(action==='add-note'){
         const note=$('activityNote').value.trim();if(!note){showToast('כתבו תחילה את סיכום השיחה או ההתכתבות.');return;}
         try{await addActivity(id,'נוסף תיעוד צוות','note',note);$('activityNote').value='';showToast('התיעוד נשמר בתיק הלקוח.');}
