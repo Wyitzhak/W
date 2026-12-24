@@ -458,7 +458,7 @@
     $('addManagerBtn').addEventListener('click',async()=>{
       const email=$('managerEmail').value.trim().toLowerCase();
       if(!canManage(currentUser?.email))return;
-      if(!/^[^\\s@]+@gmail\\.com$/.test(email)){showToast('יש להזין כתובת Gmail תקינה.');return;}
+      if(!/^[^\s@]+@gmail\.com$/.test(email)){showToast('יש להזין כתובת Gmail תקינה.');return;}
       if(MANAGERS.map((x)=>x.toLowerCase()).includes(email)){showToast('החשבון הזה כבר מוגדר כמנהל-על.');return;}
       try{await firestore.setDoc(firestore.doc(db,'admins',email),{addedBy:currentUser.email,addedAt:firestore.serverTimestamp()});$('managerEmail').value='';showToast('איש הצוות נוסף בהצלחה.');}
       catch(err){showError('לא ניתן להוסיף איש צוות: '+err.message);}
