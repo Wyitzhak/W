@@ -331,7 +331,7 @@
         '<button class="btn btn-primary" data-action="email-thanks" data-id="' + escapeHTML(row.id) + '" ' + (!d.email?'disabled':'') + '>✉ מייל תודה וקבלת הפנייה</button>' +
         '<button class="btn btn-gold" data-action="email-balance" data-id="' + escapeHTML(row.id) + '" ' + (!d.email?'disabled':'') + '>▤ בקשת דוח יתרות</button>' +
         '<a class="btn btn-whatsapp" href="' + (d.phone?'https://wa.me/' + escapeHTML(toIntlPhone(d.phone)):'javascript:void(0)') + '" target="_blank" rel="noopener" data-action="log-whatsapp" data-id="' + escapeHTML(row.id) + '">◉ פתיחת WhatsApp</a>' +
-        '<a class="btn btn-soft" href="' + (d.phone?'tel:' + escapeHTML(d.phone.replace(/[^+0-9]/g,'')):'#') + '">☎ התקשרות ללקוח</a>' +
+        '<a class="btn btn-soft" href="' + (d.phone?'tel:' + escapeHTML(d.phone.replace(/[^+0-9]/g,'')):'#') + '" data-action="log-call" data-id="' + escapeHTML(row.id) + '">☎ התקשרות ללקוח</a>' +
         '</div><p class="footnote">פעולות המייל פותחות טיוטה מוכנה בתוכנת הדואר שלך. כדי לשלוח אוטומטית מתוך המערכת יידרש חיבור שירות דוא״ל ייעודי.</p></div>' +
         '<div class="detail-section"><h3>ניהול התקדמות</h3><div class="status-row"><label for="leadStatus">שלב הטיפול</label><select id="leadStatus" class="control" data-id="' + escapeHTML(row.id) + '">' +
         Object.keys(statuses).map((key) => '<option value="' + key + '" ' + (key===status?'selected':'') + '>' + statuses[key] + '</option>').join('') +
@@ -410,6 +410,12 @@
         log = 'נפתחה טיוטת בקשה לקבלת דוח יתרות';
       }
       const url = 'mailto:' + encodeURIComponent(d.email) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+      const nextStatus = kind === 'thanks' ? 'review' : 'waiting_docs';
+      const previousStatus = lead.status || 'new';
+      if (previousStatus !== nextStatus) {
+        await firestore.updateDoc(firestore.doc(db,'crm_leads',lead.id),{status:nextStatus,updatedAt:firestore.serverTimestamp()});
+        await addActivity(lead.id,'סטטוס עודכן: '+(statuses[previousStatus]||previousStatus)+' ← '+statuses[nextStatus],'status','הסטטוס עודכן בעקבות פתיחת טיוטת מייל ללקוח.');
+      }
       await addActivity(lead.id,log,'email_draft','טיוטה נפתחה בתוכנת הדואר. יש לוודא שלוחצים גם על שליחה.');
       window.location.href = url;
     }
@@ -430,6 +436,9 @@
       }
       if(action==='log-whatsapp'){
         const lead=leadRows.find(x=>x.id===id);if(lead)addActivity(id,'נפתח ערוץ WhatsApp ללקוח','whatsapp','נפתח קישור לשיחה. יש לתעד בנפרד את תוכן השיחה לאחר סיומה.').catch((err)=>showError(err.message));
+      }
+      if(action==='log-call'){
+        addActivity(id,'נלחץ כפתור התקשרות ללקוח','call','המערכת תיעדה פתיחת פעולה להתקשרות; יש להוסיף סיכום שיחה ידני לאחר השיחה.').catch((err)=>showError(err.message));
       }
       if(action==='remove-manager'){
         if(!canManage(currentUser?.email))return;
