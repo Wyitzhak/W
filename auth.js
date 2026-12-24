@@ -93,7 +93,7 @@ async function start() {
         `טלפון: ${phone}`,
         `נושא הפנייה: ${topic || 'לא צוין'}`,
         notes ? `הערות ונתוני מחשבון: ${notes}` : ''
-      ].filter(Boolean).join('\\n').slice(0, 2999);
+      ].filter(Boolean).join('\n').slice(0, 2999);
 
       await F.addDoc(F.collection(db, 'leads'), {
         uid: user.uid,
