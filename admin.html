@@ -415,12 +415,14 @@
         const savedMark = x.savedLeadId ? '<span class="badge b-done">נשמר כליד</span>' : '';
         const excerpt = (activeTab === 'inbox' ? (d.notes || d.details) : (x.nextAction || x.lastActivitySummary || d.notes || d.details)) || 'לא נכתבה הערה נוספת';
         const due = x.followUpAt ? '<div class="item-meta ' + (isOverdue(x) ? 'due-overdue' : '') + '">מעקב: ' + escapeHTML(dateText(x.followUpAt)) + (x.nextAction ? ' · ' + escapeHTML(x.nextAction) : '') + '</div>' : '';
+        const owner = x.assignedTo ? '<div class="item-meta">אחראי: ' + escapeHTML(x.assignedTo) + '</div>' : '';
+        const priorityMark = x.priority === 'high' ? '<span class="badge b-check">עדיפות גבוהה</span>' : '';
         const action = activeTab === 'inbox'
           ? '<div class="item-actions"><button class="btn btn-gold btn-small" data-action="save-inquiry" data-id="' + id + '">＋ שמור כליד</button><button class="btn btn-soft btn-small" data-action="select-inbox" data-id="' + id + '">פתיחת פנייה</button></div>'
           : '<div class="item-actions"><button class="btn btn-soft btn-small" data-action="select-lead" data-id="' + id + '">פתיחת תיק לקוח</button></div>';
         return '<article class="item ' + (selected?'selected':'') + '" data-action="' + (activeTab === 'inbox'?'select-inbox':'select-lead') + '" data-id="' + id + '">' +
           '<div class="item-top"><div><div class="item-name">' + escapeHTML(d.name) + '</div><div class="item-meta">' + escapeHTML(d.phone || 'טלפון לא הוזן') + ' · ' + escapeHTML(d.bank) + '</div></div><div>' + status + '</div></div>' +
-          '<div class="item-snippet">' + escapeHTML(excerpt) + '</div><div class="item-meta">נוצר: ' + escapeHTML(dateText(d.createdAt)) + '</div>' + due + savedMark + action + '</article>';
+          '<div class="item-snippet">' + escapeHTML(excerpt) + '</div><div class="item-meta">נוצר: ' + escapeHTML(dateText(d.createdAt)) + '</div>' + due + owner + priorityMark + savedMark + action + '</article>';
       }).join('') : '<div class="empty" style="min-height:220px"><div><div class="empty-symbol">✓</div><h3>' + (activeTab==='inbox'?'אין פניות חדשות':activeTab==='followup'?'אין משימות מעקב פתוחות':'עדיין אין לידים שמורים') + '</h3><p>' + (activeTab==='inbox'?'פניות חדשות מהאתר יופיעו כאן.':activeTab==='followup'?'כשתגדירו תאריך מעקב בתיק לקוח, הוא יופיע כאן.':'שמרו פנייה מתיבת הפניות כדי לפתוח תיק לקוח.') + '</p></div></div>';
     }
     function infoCell(label,value) {
