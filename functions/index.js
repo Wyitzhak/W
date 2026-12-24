@@ -106,7 +106,7 @@ exports.sendCrmEmail = onCall({
     await failedActivity.set({
       message: 'שליחת מייל נכשלה',
       type: 'email_failed',
-      note: 'ניסיון שליחה אל ' + to + '\\nנושא: ' + subject + '\\nסיבה: ' + safeMessage,
+      note: 'ניסיון שליחה אל ' + to + '\nנושא: ' + subject + '\nסיבה: ' + safeMessage,
       actorEmail,
       createdAt: admin.firestore.FieldValue.serverTimestamp()
     }).catch(() => {});
@@ -135,7 +135,7 @@ exports.sendCrmEmail = onCall({
   batch.set(activityRef, {
     message: 'נשלח מייל ללקוח',
     type: 'email_sent',
-    note: 'אל: ' + to + '\\nנושא: ' + subject,
+    note: 'אל: ' + to + '\nנושא: ' + subject,
     actorEmail,
     createdAt: admin.firestore.FieldValue.serverTimestamp()
   });
