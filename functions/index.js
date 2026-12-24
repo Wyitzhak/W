@@ -74,6 +74,7 @@ exports.sendCrmEmail = onCall({
     throw error;
   }
 
+  let result;
   try {
     const port = Number(SMTP_PORT.value() || 587);
     const transporter = nodemailer.createTransport({
@@ -86,36 +87,13 @@ exports.sendCrmEmail = onCall({
       }
     });
 
-    const result = await transporter.sendMail({
+    result = await transporter.sendMail({
       from: MAIL_FROM.value(),
       to,
       replyTo: MAIL_REPLY_TO.value() || MAIL_FROM.value(),
       subject,
       text: body
     });
-
-    const activityRef = leadRef.collection('activities').doc();
-    const batch = db.batch();
-    batch.update(leadRef, {
-      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      lastActivityAt: admin.firestore.FieldValue.serverTimestamp(),
-      lastActivitySummary: 'נשלח מייל ללקוח: ' + subject
-    });
-    batch.set(activityRef, {
-      message: 'נשלח מייל ללקוח',
-      type: 'email_sent',
-      note: 'אל: ' + to + '\nנושא: ' + subject,
-      actorEmail,
-      createdAt: admin.firestore.FieldValue.serverTimestamp()
-    });
-    batch.update(emailRef, {
-      status: 'sent',
-      messageId: result.messageId || '',
-      sentAt: admin.firestore.FieldValue.serverTimestamp()
-    });
-    await batch.commit();
-
-    return { status: 'sent', to, messageId: result.messageId || '' };
   } catch (error) {
     const safeMessage = String(error?.message || 'שגיאה לא ידועה בשליחת המייל').slice(0, 500);
     await emailRef.update({
@@ -124,15 +102,47 @@ exports.sendCrmEmail = onCall({
       completedAt: admin.firestore.FieldValue.serverTimestamp()
     }).catch(() => {});
 
-    const activityRef = leadRef.collection('activities').doc();
-    await activityRef.set({
+    const failedActivity = leadRef.collection('activities').doc();
+    await failedActivity.set({
       message: 'שליחת מייל נכשלה',
       type: 'email_failed',
-      note: 'ניסיון שליחה אל ' + to + '\nנושא: ' + subject + '\nסיבה: ' + safeMessage,
+      note: 'ניסיון שליחה אל ' + to + '\\nנושא: ' + subject + '\\nסיבה: ' + safeMessage,
       actorEmail,
       createdAt: admin.firestore.FieldValue.serverTimestamp()
     }).catch(() => {});
 
     throw new HttpsError('internal', 'שליחת המייל נכשלה: ' + safeMessage);
+  }
+
+  // ברגע שספק הדואר אישר קבלה, המייל נחשב כנשלח.
+  // תקלת תיעוד לא תהפוך שליחה מוצלחת לשגיאת שליחה מדומה.
+  let trackingWarning = '';
+  await emailRef.update({
+    status: 'sent',
+    messageId: result.messageId || '',
+    sentAt: admin.firestore.FieldValue.serverTimestamp()
+  }).catch((error) => {
+    trackingWarning = 'המייל נשלח, אך עדכון סטטוס המייל נכשל: ' + String(error?.message || error);
+  });
+
+  const activityRef = leadRef.collection('activities').doc();
+  const batch = db.batch();
+  batch.update(leadRef, {
+    updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    lastActivityAt: admin.firestore.FieldValue.serverTimestamp(),
+    lastActivitySummary: 'נשלח מייל ללקוח: ' + subject
+  });
+  batch.set(activityRef, {
+    message: 'נשלח מייל ללקוח',
+    type: 'email_sent',
+    note: 'אל: ' + to + '\\nנושא: ' + subject,
+    actorEmail,
+    createdAt: admin.firestore.FieldValue.serverTimestamp()
+  });
+  await batch.commit().catch((error) => {
+    trackingWarning = trackingWarning || ('המייל נשלח, אך עדכון יומן הפעולות נכשל: ' + String(error?.message || error));
+  });
+
+  return { status: 'sent', to, messageId: result.messageId || '', trackingWarning };
   }
 });
