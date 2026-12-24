@@ -134,7 +134,7 @@
 
     <main class="page">
       <section class="welcome">
-        <div><div class="eyebrow">WORKSPACE · CUSTOMER CARE</div><h1>בוקר טוב, צוות יצחק וולף</h1><p>כל הפניות, הלקוחות והפעולות החשובות — במקום אחד.</p></div>
+        <div><div class="eyebrow">WORKSPACE · CUSTOMER CARE</div><h1>מרכז העבודה של צוות יצחק וולף</h1><p>כל הפניות, הלקוחות והפעולות החשובות — במקום אחד.</p></div>
         <div id="dateLabel" class="quick-date"></div>
       </section>
 
@@ -215,7 +215,14 @@
       toastTimer = setTimeout(() => $('toast').classList.add('hidden'), 3600);
     };
     const parseDetail = (details, label) => {
-      const line = String(details || '').split(/\r?\n/).find((x) => x.trim().startsWith(label + ':'));
+      const aliases = label === 'טלפון' ? ['טלפון','מספר טלפון'] :
+        label === 'שם מלא' ? ['שם מלא'] :
+        label === 'נושא הפנייה' ? ['נושא הפנייה','במה אפשר לעזור'] :
+        [label];
+      const line = String(details || '').split(/\r?\n/).find((x) => {
+        const text = x.trim();
+        return text.includes(':') && aliases.some((name) => text.startsWith(name));
+      });
       return line ? line.substring(line.indexOf(':') + 1).trim() : '';
     };
     const field = (d, key, label) => d[key] || parseDetail(d.details, label || key) || '';
