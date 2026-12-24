@@ -5,5 +5,6 @@ export const config = {
   projectId: "yitzhak-wolf---mortgages",
   appId: "1:1019239342928:web:1340018b7d1de057324255"
 };
-// חשבון הבעלים: רק הוא מוסיף ומסיר מנהלים (חייב להיות זהה גם ב-firestore.rules)
+// יצחק הוא בעל האתר; גם חשבון המפתח מוגדר כמנהל-על
 export const OWNER = "y0534154758@gmail.com";
+export const MANAGERS = [OWNER, "eldg0583206@gmail.com"];
