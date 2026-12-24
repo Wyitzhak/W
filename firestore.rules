@@ -58,6 +58,14 @@ service cloud.firestore {
       }
     }
 
+    // הגדרת ערוץ הפניות הציבורי. רק מסמך הערוצים נקרא מהאתר.
+    // כל שינוי בהגדרה מתבצע רק על ידי מנהלי-העל.
+    match /site_settings/{settingId} {
+      allow get: if settingId == 'contact_channels';
+      allow list: if false;
+      allow create, update, delete: if manager();
+    }
+
     // רק מנהלי-העל הקבועים יכולים להוסיף או להסיר מנהלים.
     match /admins/{email} {
       allow read, write: if manager();
