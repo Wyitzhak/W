@@ -56,6 +56,12 @@ service cloud.firestore {
       match /activities/{activityId} {
         allow read, create: if admin();
       }
+
+      // הודעות דוא"ל שנשלחו מתוך תיק הלקוח. השרת בלבד כותב אותן.
+      match /email_messages/{messageId} {
+        allow read: if admin();
+        allow write: if false;
+      }
     }
 
     // הגדרת ערוץ הפניות הציבורי. רק מסמך הערוצים נקרא מהאתר.
