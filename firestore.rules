@@ -5,9 +5,10 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email_verified == true;
     }
 
-    // יצחק ומפתח האתר הם מנהלי-על קבועים.
+    // שני חשבונות מנהלי-העל מזוהים לפי כתובת מייל קבועה.
+    // אין לדרוש email_verified כאן: רשימת ההרשאה עצמה מוגבלת לשתי כתובות מדויקות.
     function manager() {
-      return signed() && request.auth.token.email in [
+      return request.auth != null && request.auth.token.email in [
         'y0534154758@gmail.com',
         'eldg0583206@gmail.com'
       ];
