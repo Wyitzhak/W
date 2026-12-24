@@ -328,8 +328,8 @@
         infoCell('טלפון',d.phone) + infoCell('דוא״ל',d.email) + infoCell('בנק',d.bank) + infoCell('נושא',d.topic) +
         '</div></div>' +
         '<div class="detail-section"><h3>פעולות מהירות</h3><div class="actions-grid">' +
-        '<button class="btn btn-primary" data-action="email-thanks" data-id="' + escapeHTML(row.id) + '" ' + (!d.email?'disabled':'') + '>✉ מייל תודה וקבלת הפנייה</button>' +
-        '<button class="btn btn-gold" data-action="email-balance" data-id="' + escapeHTML(row.id) + '" ' + (!d.email?'disabled':'') + '>▤ בקשת דוח יתרות</button>' +
+        '<button class="btn btn-primary" data-action="email-thanks" data-id="' + escapeHTML(row.id) + '" ' + (!d.email?'disabled':'') + '>✉ פתיחת טיוטת מייל תודה</button>' +
+        '<button class="btn btn-gold" data-action="email-balance" data-id="' + escapeHTML(row.id) + '" ' + (!d.email?'disabled':'') + '>▤ טיוטת בקשת דוח יתרות</button>' +
         '<a class="btn btn-whatsapp" href="' + (d.phone?'https://wa.me/' + escapeHTML(toIntlPhone(d.phone)):'javascript:void(0)') + '" target="_blank" rel="noopener" data-action="log-whatsapp" data-id="' + escapeHTML(row.id) + '">◉ פתיחת WhatsApp</a>' +
         '<a class="btn btn-soft" href="' + (d.phone?'tel:' + escapeHTML(d.phone.replace(/[^+0-9]/g,'')):'#') + '" data-action="log-call" data-id="' + escapeHTML(row.id) + '">☎ התקשרות ללקוח</a>' +
         '</div><p class="footnote">פעולות המייל פותחות טיוטה מוכנה בתוכנת הדואר שלך. כדי לשלוח אוטומטית מתוך המערכת יידרש חיבור שירות דוא״ל ייעודי.</p></div>' +
@@ -396,7 +396,7 @@
       $('accessError').textContent = message;
       $('accessError').classList.remove('hidden');
     }
-    async function openMail(lead,kind) {
+    function openMail(lead,kind) {
       const d = normalized(lead);
       if (!d.email) { showToast('לא הוזנה כתובת דוא״ל ללקוח.'); return; }
       let subject,body,log;
@@ -410,14 +410,15 @@
         log = 'נפתחה טיוטת בקשה לקבלת דוח יתרות';
       }
       const url = 'mailto:' + encodeURIComponent(d.email) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
-      const nextStatus = kind === 'thanks' ? 'review' : 'waiting_docs';
-      const previousStatus = lead.status || 'new';
-      if (previousStatus !== nextStatus) {
-        await firestore.updateDoc(firestore.doc(db,'crm_leads',lead.id),{status:nextStatus,updatedAt:firestore.serverTimestamp()});
-        await addActivity(lead.id,'סטטוס עודכן: '+(statuses[previousStatus]||previousStatus)+' ← '+statuses[nextStatus],'status','הסטטוס עודכן בעקבות פתיחת טיוטת מייל ללקוח.');
-      }
-      await addActivity(lead.id,log,'email_draft','טיוטה נפתחה בתוכנת הדואר. יש לוודא שלוחצים גם על שליחה.');
-      window.location.href = url;
+      // Open the mail draft synchronously from the user's click, then record the action.
+      const link = document.createElement('a');
+      link.href = url;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      addActivity(lead.id,log,'email_draft','טיוטה נפתחה בתוכנת הדואר. יש לוודא שלוחצים גם על שליחה.')
+        .catch((err)=>showError('טיוטת המייל נפתחה, אך לא הצלחנו לתעד את הפעולה: '+err.message));
     }
 
     document.addEventListener('click',async(e) => {
