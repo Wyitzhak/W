@@ -470,6 +470,9 @@
         '<div class="detail-section"><h3>פרטי הלקוח</h3><div class="info-grid">' +
         infoCell('טלפון',d.phone) + infoCell('דוא״ל',d.email) + infoCell('בנק',d.bank) + infoCell('נושא',d.topic) +
         '</div></div>' +
+        '<div class="detail-section"><h3>יצירת קשר מהירה</h3><div class="actions-grid">' +
+        '<a class="btn btn-soft" href="' + (d.phone ? 'tel:' + escapeHTML(d.phone.replace(/[^+0-9]/g,'')) : '#') + '" data-action="log-call" data-id="' + escapeHTML(row.id) + '">☎ התקשרות ללקוח</a>' +
+        '</div></div>' +
         '<div class="detail-section"><h3>התקדמות ומעקב</h3><div class="status-row"><label for="leadStatus">שלב הטיפול</label><select id="leadStatus" class="control" data-id="' + escapeHTML(row.id) + '">' +
         Object.keys(statuses).map((key) => '<option value="' + key + '" ' + (key===status?'selected':'') + '>' + statuses[key] + '</option>').join('') +
         '</select></div><div class="followup-grid">' +
@@ -551,7 +554,9 @@
       const send = functionsSDK.httpsCallable(functionsInstance,'sendCrmEmail');
       const result = await send({leadId:id,subject,body,requestId});
       if (result.data?.status !== 'sent') throw new Error('בקשת השליחה עדיין בטיפול. בדקו את היסטוריית המיילים לפני ניסיון נוסף.');
-      showToast('המייל נשלח בהצלחה ל-' + recipient + '.');
+      showToast(result.data?.trackingWarning
+        ? 'המייל נשלח ל-' + recipient + ', אך יש בעיה בעדכון יומן המערכת: ' + result.data.trackingWarning
+        : 'המייל נשלח בהצלחה ל-' + recipient + '.');
     }
     function toIntlPhone(phone) {
       let digits = String(phone || '').replace(/\D/g,'');
