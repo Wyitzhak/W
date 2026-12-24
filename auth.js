@@ -28,6 +28,44 @@ async function start() {
   const app = initializeApp(config);
   const auth = A.getAuth(app);
   const db = F.getFirestore(app);
+
+  // WhatsApp contact links are disabled by default for this site.
+  // A manager may switch them on from the admin settings screen.
+  const whatsappStyle = document.createElement('style');
+  whatsappStyle.textContent = '.site-whatsapp-off [data-whatsapp-cta="true"]{display:none!important}';
+  document.head.appendChild(whatsappStyle);
+
+  const markWhatsAppControls = () => {
+    document.querySelectorAll('a,button,[role="button"]').forEach((element) => {
+      const href = (element.getAttribute('href') || '').toLowerCase();
+      const label = [
+        element.textContent || '',
+        element.getAttribute('aria-label') || '',
+        element.getAttribute('title') || ''
+      ].join(' ').toLowerCase();
+      if (href.includes('wa.me') || href.includes('whatsapp.com') || /וואטסאפ|whatsapp/.test(label)) {
+        element.setAttribute('data-whatsapp-cta', 'true');
+      }
+    });
+  };
+
+  const setWhatsAppEnabled = (enabled) => {
+    document.documentElement.classList.toggle('site-whatsapp-off', !enabled);
+    markWhatsAppControls();
+  };
+
+  // Default is OFF until Firebase confirms an explicit ON value.
+  setWhatsAppEnabled(false);
+  const whatsappObserver = new MutationObserver(markWhatsAppControls);
+  whatsappObserver.observe(document.body, { childList: true, subtree: true });
+  F.onSnapshot(F.doc(db, 'site_settings', 'contact_channels'), (snapshot) => {
+    const enabled = snapshot.exists() && snapshot.data().whatsappEnabled === true;
+    setWhatsAppEnabled(enabled);
+  }, (error) => {
+    console.warn('Could not load public contact channel settings; WhatsApp stays disabled.', error);
+    setWhatsAppEnabled(false);
+  });
+
   const login = () => A.signInWithPopup(auth, new A.GoogleAuthProvider());
 
   let seen = false;
@@ -118,7 +156,7 @@ async function start() {
       form.reset();
     } catch (error) {
       console.error('Lead submission failed:', error);
-      showFeedback('לא הצלחנו לשמור את הפנייה. בדקו שהתחברתם עם Google ונסו שוב. אם הבעיה נמשכת, אפשר לפנות ישירות בוואטסאפ.', true);
+      showFeedback('לא הצלחנו לשמור את הפנייה. בדקו שהתחברתם עם Google ונסו שוב. אם הבעיה נמשכת, אפשר ליצור קשר בטלפון או בדוא״ל שמופיעים באתר.', true);
     } finally {
       if (submitButton) {
         submitButton.disabled = false;
