@@ -664,6 +664,7 @@
 
         // שומרים את התיק תחילה, באופן עצמאי. כך כשל בתיעוד או בקישור
         // לא יבטל תיק לקוח שכבר נוצר ולא יותיר את מסך הלידים ריק.
+        const saveWarnings = [];
         stage = 'תיעוד פתיחת התיק';
         try {
           const initialActivity = firestore.doc(
@@ -678,19 +679,19 @@
             createdAt:firestore.serverTimestamp()
           },{merge:true});
         } catch (activityError) {
+          saveWarnings.push('תיק הלקוח נוצר, אך לא נשמר תיעוד הפתיחה: ' + activityError.message);
           console.error('CRM initial activity write failed:', activityError);
         }
 
         stage = 'קישור הפנייה המקורית';
-        let linkWarning = '';
         try {
           await firestore.updateDoc(firestore.doc(db,'leads',id),{
             savedLeadId:leadRef.id,
             savedAt:firestore.serverTimestamp()
           });
         } catch (linkError) {
-          linkWarning = 'תיק הלקוח נוצר, אך לא הצלחנו לסמן את הפנייה המקורית כ״נשמרה״: ' +
-            (linkError.code || '') + ' ' + linkError.message;
+          saveWarnings.push('תיק הלקוח נוצר, אך לא הצלחנו לסמן את הפנייה המקורית כ״נשמרה״: ' +
+            (linkError.code || '') + ' ' + linkError.message);
           console.error('CRM source inquiry link failed:', linkError);
         }
 
@@ -710,7 +711,7 @@
 
         setTab('leads');
         selectLead(leadRef.id);
-        if (linkWarning) showError(linkWarning);
+        if (saveWarnings.length) showError(saveWarnings.join(' · '));
         else showToast('הפנייה נשמרה כליד ונפתח תיק לקוח.');
       } catch (error) {
         console.error('Save inquiry failed at stage:', stage, error);
