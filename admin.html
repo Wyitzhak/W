@@ -614,34 +614,110 @@
       await batch.commit();
     }
     async function saveInquiry(id) {
+      let stage = 'בדיקת הפנייה';
+      let leadRef = null;
+      let leadData = null;
       const inquiry = inboxRows.find((x) => x.id === id);
-      if (!inquiry) {
-        showError('הפנייה לא נמצאה בזיכרון המערכת. רעננו את הרשימה ונסו שוב.');
-        return;
-      }
-      if (inquiry.savedLeadId) { setTab('leads'); selectLead(inquiry.savedLeadId); return; }
-      const d = normalized(inquiry);
-      if (!d.name || !d.phone) { showToast('חסרים שם או טלפון. אפשר לעדכן את הפנייה לפני השמירה.'); return; }
       try {
-        const leadRef = firestore.doc(firestore.collection(db,'crm_leads'));
-        const activityRef = firestore.doc(firestore.collection(leadRef,'activities'));
-        const batch = firestore.writeBatch(db);
-        batch.set(leadRef,{
-          inquiryId:id,fullName:d.name,phone:d.phone,customerEmail:d.email,
-          topic:d.topic,bank:d.bank==='לא צוין'?'':d.bank,notes:d.notes||'',
-          details:d.details||'',status:'new',createdAt:inquiry.createdAt||firestore.serverTimestamp(),
-          savedAt:firestore.serverTimestamp(),updatedAt:firestore.serverTimestamp(),
-          lastActivityAt:firestore.serverTimestamp(),lastActivitySummary:'הפנייה נשמרה כליד',
-          assignedTo:'',source:'website'
-        });
-        batch.set(activityRef,{message:'הפנייה נשמרה כליד מתוך תיבת הפניות',type:'created',note:'נוצר תיק לקוח חדש. אפשר להתחיל לתעד את הטיפול כאן.',actorEmail:currentUser.email,createdAt:firestore.serverTimestamp()});
-        batch.update(firestore.doc(db,'leads',id),{savedLeadId:leadRef.id,savedAt:firestore.serverTimestamp()});
-        await batch.commit();
-        showToast('הפנייה נשמרה ברשימת הלידים ונפתח לה תיק לקוח.');
+        if (!currentUser || !db || !firestore) throw new Error('המערכת עדיין לא התחברה לחשבון או למסד הנתונים. רעננו את הדף.');
+        if (!inquiry) throw new Error('הפנייה לא נמצאה ברשימה שנטענה. רעננו את הדף ונסו שוב.');
+
+        const d = normalized(inquiry);
+        if (!d.phone) throw new Error('לא ניתן לשמור ליד ללא מספר טלפון. פתחו את הפנייה ובדקו את פרטי הקשר.');
+
+        // אם ניסיון קודם יצר את התיק אך נכשל בעדכון הפנייה המקורית,
+        // מאתרים את התיק הקיים לפי inquiryId כדי לא ליצור כפילות.
+        stage = 'איתור תיק קיים';
+        if (inquiry.savedLeadId) {
+          const linkedRef = firestore.doc(db,'crm_leads',inquiry.savedLeadId);
+          const linkedSnap = await firestore.getDoc(linkedRef);
+          if (linkedSnap.exists()) {
+            leadRef = linkedRef;
+            leadData = linkedSnap.data();
+          }
+        }
+        if (!leadRef) {
+          const existingQuery = firestore.query(
+            firestore.collection(db,'crm_leads'),
+            firestore.where('inquiryId','==',id)
+          );
+          const existingSnap = await firestore.getDocs(existingQuery);
+          if (!existingSnap.empty) {
+            leadRef = existingSnap.docs[0].ref;
+            leadData = existingSnap.docs[0].data();
+          }
+        }
+
+        if (!leadRef) {
+          stage = 'יצירת תיק הלקוח';
+          leadData = {
+            inquiryId:id,fullName:d.name,phone:d.phone,customerEmail:d.email,
+            topic:d.topic,bank:d.bank==='לא צוין'?'':d.bank,notes:d.notes||'',
+            details:d.details||'',status:'new',
+            createdAt:inquiry.createdAt||firestore.serverTimestamp(),
+            savedAt:firestore.serverTimestamp(),updatedAt:firestore.serverTimestamp(),
+            lastActivityAt:firestore.serverTimestamp(),lastActivitySummary:'הפנייה נשמרה כליד',
+            assignedTo:'',source:'website',priority:'normal',nextAction:''
+          };
+          leadRef = await firestore.addDoc(firestore.collection(db,'crm_leads'),leadData);
+        }
+
+        // שומרים את התיק תחילה, באופן עצמאי. כך כשל בתיעוד או בקישור
+        // לא יבטל תיק לקוח שכבר נוצר ולא יותיר את מסך הלידים ריק.
+        stage = 'תיעוד פתיחת התיק';
+        try {
+          const initialActivity = firestore.doc(
+            firestore.collection(leadRef,'activities'),
+            'initial-' + id
+          );
+          await firestore.setDoc(initialActivity,{
+            message:'הפנייה נשמרה כליד מתוך תיבת הפניות',
+            type:'created',
+            note:'נוצר תיק לקוח חדש. אפשר להתחיל לתעד את הטיפול כאן.',
+            actorEmail:currentUser.email,
+            createdAt:firestore.serverTimestamp()
+          },{merge:true});
+        } catch (activityError) {
+          console.error('CRM initial activity write failed:', activityError);
+        }
+
+        stage = 'קישור הפנייה המקורית';
+        let linkWarning = '';
+        try {
+          await firestore.updateDoc(firestore.doc(db,'leads',id),{
+            savedLeadId:leadRef.id,
+            savedAt:firestore.serverTimestamp()
+          });
+        } catch (linkError) {
+          linkWarning = 'תיק הלקוח נוצר, אך לא הצלחנו לסמן את הפנייה המקורית כ״נשמרה״: ' +
+            (linkError.code || '') + ' ' + linkError.message;
+          console.error('CRM source inquiry link failed:', linkError);
+        }
+
+        stage = 'טעינת תיק הלקוח שנוצר';
+        try {
+          const freshSnap = await firestore.getDoc(leadRef);
+          if (freshSnap.exists()) leadData = freshSnap.data();
+        } catch (readError) {
+          console.warn('Could not reload created CRM lead; using locally saved data.', readError);
+        }
+
+        // עדכון מיידי של המסך, בלי להמתין לסבב הבא של onSnapshot.
+        const savedLead = {id:leadRef.id,...(leadData || {})};
+        leadRows = [savedLead,...leadRows.filter((x)=>x.id!==leadRef.id)];
+        inboxRows = inboxRows.map((x)=>x.id===id?{...x,savedLeadId:leadRef.id}:x);
+        renderMetrics();
+
         setTab('leads');
         selectLead(leadRef.id);
-      } catch(e) {
-        showError('לא ניתן לשמור את הפנייה כליד: ' + e.message);
+        if (linkWarning) showError(linkWarning);
+        else showToast('הפנייה נשמרה כליד ונפתח תיק לקוח.');
+      } catch (error) {
+        console.error('Save inquiry failed at stage:', stage, error);
+        const code = error?.code ? ' [' + error.code + ']' : '';
+        showError('שמירת הליד נעצרה בשלב: ' + stage + '. ' +
+          (error?.message || String(error)) + code +
+          '. אם ההודעה כוללת permission-denied, יש לבדוק שפרסמתם את כללי Firebase המעודכנים.');
       }
     }
     function showError(message) {
@@ -840,7 +916,7 @@
         showError('לא ניתן לקרוא את הגדרות האתר. בדקו את כללי האבטחה המעודכנים. '+e.message);
       }));
       dataUnsubs.push(firestore.onSnapshot(firestore.query(firestore.collection(db,'leads'),firestore.orderBy('createdAt','desc')),(snap)=>{
-        inboxRows=snap.docs.map(d=>({id:d.id,...d.data()}));$('accessError').classList.add('hidden');renderAll();
+        inboxRows=snap.docs.map(d=>({id:d.id,...d.data()}));renderAll();
       },(e)=>showError('לא ניתן לטעון את תיבת הפניות. בדקו שפרסמתם את כללי האבטחה המעודכנים. '+e.message)));
       dataUnsubs.push(firestore.onSnapshot(firestore.query(firestore.collection(db,'crm_leads'),firestore.orderBy('updatedAt','desc')),(snap)=>{
         leadRows=snap.docs.map(d=>({id:d.id,...d.data()}));renderAll();
