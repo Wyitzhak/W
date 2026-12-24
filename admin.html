@@ -265,7 +265,7 @@
     let auth, db, firestore, currentUser = null;
     let inboxRows = [], leadRows = [], teamRows = [];
     let activeTab = 'inbox', selectedType = '', selectedId = '';
-    let activityUnsub = null, activityRows = [], toastTimer = null, whatsappEnabled = false;
+    let activityUnsub = null, dataUnsubs = [], activityRows = [], toastTimer = null, whatsappEnabled = false;
 
     const escapeHTML = (value) => String(value == null ? '' : value).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const dateText = (value) => {
@@ -418,6 +418,11 @@
       return digits;
     }
     function stopActivities() { if (activityUnsub) activityUnsub(); activityUnsub = null; activityRows = []; }
+    function clearSubscriptions() {
+      dataUnsubs.forEach((unsubscribe) => { try { unsubscribe(); } catch (e) { console.warn('Subscription cleanup failed:', e); } });
+      dataUnsubs = [];
+      stopActivities();
+    }
     function selectInbox(id) {
       selectedType = 'inbox'; selectedId = id; stopActivities(); renderAll();
     }
@@ -502,14 +507,22 @@
       if(action==='select-lead'){selectLead(id);return;}
       if(action==='save-inquiry'){await saveInquiry(id);return;}
       if(action==='open-saved'){setTab('leads');selectLead(id);return;}
-      if(action==='email-thanks'||action==='email-balance'){const lead=leadRows.find(x=>x.id===id);if(lead)openMail(lead,action==='email-thanks'?'thanks':'balance').catch((err)=>showError('לא ניתן לפתוח טיוטת מייל: '+err.message));return;}
+      if(action==='email-thanks'||action==='email-balance'){const lead=leadRows.find(x=>x.id===id);if(lead)openMail(lead,action==='email-thanks'?'thanks':'balance');return;}
       if(action==='add-note'){
         const note=$('activityNote').value.trim();if(!note){showToast('כתבו תחילה את סיכום השיחה או ההתכתבות.');return;}
         try{await addActivity(id,'נוסף תיעוד צוות','note',note);$('activityNote').value='';showToast('התיעוד נשמר בתיק הלקוח.');}
         catch(err){showError('לא ניתן לשמור את התיעוד: '+err.message);}return;
       }
       if(action==='log-call'){
-        addActivity(id,'נלחץ כפתור התקשרות ללקוח','call','המערכת תיעדה פתיחת פעולה להתקשרות; יש להוסיף סיכום שיחה ידני לאחר השיחה.').catch((err)=>showError(err.message));
+        e.preventDefault();
+        try {
+          await addActivity(id,'נלחץ כפתור התקשרות ללקוח','call','המערכת תיעדה פתיחת פעולה להתקשרות; יש להוסיף סיכום שיחה ידני לאחר השיחה.');
+        } catch (err) {
+          showError('לא ניתן לתעד את פעולת ההתקשרות: '+err.message);
+        }
+        const phoneLink = button.getAttribute('href') || '';
+        if (phoneLink.startsWith('tel:')) window.location.href = phoneLink;
+        return;
       }
       if(action==='remove-manager'){
         if(!canManage(currentUser?.email))return;
@@ -576,39 +589,43 @@
       catch(err){showError('לא ניתן להוסיף איש צוות: '+err.message);}
     });
     $('loginBtn').addEventListener('click',async()=>{
-      try{await auth.signInWithPopup(auth,new (await import(CDN+'firebase-auth.js')).GoogleAuthProvider());}
+      try{await A.signInWithPopup(auth,new A.GoogleAuthProvider());}
       catch(e){$('loginError').textContent='הכניסה לא הושלמה: '+e.message;}
     });
-    $('logoutBtn').addEventListener('click',()=>auth.signOut(auth));
+    $('logoutBtn').addEventListener('click',async()=>{
+      try { await A.signOut(auth); }
+      catch (e) { showError('לא ניתן לצאת מהמערכת: '+e.message); }
+    });
 
     function subscribe(user) {
+      clearSubscriptions();
       currentUser=user;
       $('currentUser').textContent=user.email||'';
       $('loginScreen').classList.add('hidden');$('app').classList.remove('hidden');
       $('teamTab').classList.toggle('hidden',!canManage(user.email));
       $('settingsTab').classList.toggle('hidden',!canManage(user.email));
       $('dateLabel').textContent=new Date().toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-      firestore.onSnapshot(firestore.doc(db,'site_settings','contact_channels'),(snap)=>{
+      dataUnsubs.push(firestore.onSnapshot(firestore.doc(db,'site_settings','contact_channels'),(snap)=>{
         whatsappEnabled = snap.exists() && snap.data().whatsappEnabled === true;
         paintWhatsAppSetting();
       },(e)=>{
         whatsappEnabled = false;
         paintWhatsAppSetting();
         showError('לא ניתן לקרוא את הגדרות האתר. בדקו את כללי האבטחה המעודכנים. '+e.message);
-      });
-      firestore.onSnapshot(firestore.query(firestore.collection(db,'leads'),firestore.orderBy('createdAt','desc')),(snap)=>{
+      }));
+      dataUnsubs.push(firestore.onSnapshot(firestore.query(firestore.collection(db,'leads'),firestore.orderBy('createdAt','desc')),(snap)=>{
         inboxRows=snap.docs.map(d=>({id:d.id,...d.data()}));$('accessError').classList.add('hidden');renderAll();
-      },(e)=>showError('לא ניתן לטעון את תיבת הפניות. בדקו שפרסמתם את כללי האבטחה המעודכנים. '+e.message));
-      firestore.onSnapshot(firestore.query(firestore.collection(db,'crm_leads'),firestore.orderBy('updatedAt','desc')),(snap)=>{
+      },(e)=>showError('לא ניתן לטעון את תיבת הפניות. בדקו שפרסמתם את כללי האבטחה המעודכנים. '+e.message)));
+      dataUnsubs.push(firestore.onSnapshot(firestore.query(firestore.collection(db,'crm_leads'),firestore.orderBy('updatedAt','desc')),(snap)=>{
         leadRows=snap.docs.map(d=>({id:d.id,...d.data()}));renderAll();
-      },(e)=>showError('לא ניתן לטעון את רשימת הלידים. בדקו הרשאות וכללי אבטחה. '+e.message));
+      },(e)=>showError('לא ניתן לטעון את רשימת הלידים. בדקו הרשאות וכללי אבטחה. '+e.message)));
       if(canManage(user.email)){
-        firestore.onSnapshot(firestore.collection(db,'admins'),(snap)=>{
+        dataUnsubs.push(firestore.onSnapshot(firestore.collection(db,'admins'),(snap)=>{
           teamRows=snap.docs.map(d=>({id:d.id,...d.data()}));
           const fixed=MANAGERS.map(email=>'<li class="manager-row"><span class="manager-email">'+escapeHTML(email)+'</span><span class="badge b-done">מנהל-על</span></li>').join('');
           const added=teamRows.filter(x=>!MANAGERS.map(y=>y.toLowerCase()).includes(x.id.toLowerCase())).map(x=>'<li class="manager-row"><span class="manager-email">'+escapeHTML(x.id)+'</span><button class="btn btn-danger btn-small" data-action="remove-manager" data-email="'+escapeHTML(x.id)+'">הסרה</button></li>').join('');
           $('managerList').innerHTML=fixed+added;
-        },(e)=>showError('לא ניתן לטעון את רשימת הצוות: '+e.message));
+        },(e)=>showError('לא ניתן לטעון את רשימת הצוות: '+e.message)));
       }
     }
     const [{initializeApp}, A, F] = await Promise.all([
@@ -618,9 +635,12 @@
     const appInstance=initializeApp(config);
     auth=A.getAuth(appInstance);db=F.getFirestore(appInstance);
     A.onAuthStateChanged(auth,(user)=>{
-      if(!user){currentUser=null;$('app').classList.add('hidden');$('loginScreen').classList.remove('hidden');}
-      else subscribe(user);
-    });
+      if(!user){
+        clearSubscriptions();
+        currentUser=null; inboxRows=[]; leadRows=[]; teamRows=[];
+        $('app').classList.add('hidden'); $('loginScreen').classList.remove('hidden');
+      } else subscribe(user);
+    },(error)=>showError('שגיאה בבדיקת מצב הכניסה: '+error.message));
   </script>
 </body>
 </html>
