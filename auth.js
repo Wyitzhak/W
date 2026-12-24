@@ -72,7 +72,7 @@ async function start() {
       showFeedback('נא למלא שם מלא, טלפון וכתובת דוא״ל.', true);
       return;
     }
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(customerEmail)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
       showFeedback('כתובת הדוא״ל אינה תקינה. בדקו אותה ונסו שוב.', true);
       return;
     }
@@ -98,7 +98,7 @@ async function start() {
         'נושא הפנייה: ' + (topic || 'לא צוין'),
         bank ? 'בנק: ' + bank : '',
         notes ? 'הערות ונתוני מחשבון: ' + notes : ''
-      ].filter(Boolean).join('\\n').slice(0, 2900);
+      ].filter(Boolean).join('\n').slice(0, 2900);
 
       await F.addDoc(F.collection(db, 'leads'), {
         uid: user.uid,
