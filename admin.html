@@ -467,7 +467,10 @@
     }
     async function saveInquiry(id) {
       const inquiry = inboxRows.find((x) => x.id === id);
-      if (!inquiry) return;
+      if (!inquiry) {
+        showError('הפנייה לא נמצאה בזיכרון המערכת. רעננו את הרשימה ונסו שוב.');
+        return;
+      }
       if (inquiry.savedLeadId) { setTab('leads'); selectLead(inquiry.savedLeadId); return; }
       const d = normalized(inquiry);
       if (!d.name || !d.phone) { showToast('חסרים שם או טלפון. אפשר לעדכן את הפנייה לפני השמירה.'); return; }
@@ -522,39 +525,75 @@
         .catch((err)=>showError('טיוטת המייל נפתחה, אך לא הצלחנו לתעד את הפעולה: '+err.message));
     }
 
-    document.addEventListener('click',async(e) => {
-      const button=e.target.closest('[data-action]');
-      if(!button)return;
-      const action=button.dataset.action, id=button.dataset.id;
-      if(action==='select-inbox'){selectInbox(id);return;}
-      if(action==='select-lead'){selectLead(id);return;}
-      if(action==='save-inquiry'){await saveInquiry(id);return;}
-      if(action==='open-saved'){setTab('leads');selectLead(id);return;}
-      if(action==='email-thanks'||action==='email-balance'){const lead=leadRows.find(x=>x.id===id);if(lead)openMail(lead,action==='email-thanks'?'thanks':'balance');return;}
-      if(action==='add-note'){
-        const note=$('activityNote').value.trim();if(!note){showToast('כתבו תחילה את סיכום השיחה או ההתכתבות.');return;}
-        try{await addActivity(id,'נוסף תיעוד צוות','note',note);$('activityNote').value='';showToast('התיעוד נשמר בתיק הלקוח.');}
-        catch(err){showError('לא ניתן לשמור את התיעוד: '+err.message);}return;
+    // מנהל פעולות מרכזי: האזנה בשלב capture מונעת בליעה של קליקים
+    // על ידי רכיבים פנימיים ומציגה שגיאה במקום כשל שקט.
+    document.addEventListener('click', async (event) => {
+      const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+      const control = target?.closest('[data-action]');
+      if (!control) return;
+
+      const action = control.dataset.action;
+      const id = control.dataset.id || '';
+      if (control.matches('button, a')) event.preventDefault();
+      event.stopPropagation();
+
+      if (control.dataset.busy === '1') return;
+      const originalText = control.textContent;
+      const isButton = control.tagName === 'BUTTON';
+      if (isButton) {
+        control.dataset.busy = '1';
+        control.disabled = true;
+        control.setAttribute('aria-busy', 'true');
       }
-      if(action==='log-call'){
-        e.preventDefault();
-        try {
-          await addActivity(id,'נלחץ כפתור התקשרות ללקוח','call','המערכת תיעדה פתיחת פעולה להתקשרות; יש להוסיף סיכום שיחה ידני לאחר השיחה.');
-        } catch (err) {
-          showError('לא ניתן לתעד את פעולת ההתקשרות: '+err.message);
+
+      try {
+        if (action === 'select-inbox') { selectInbox(id); return; }
+        if (action === 'select-lead') { selectLead(id); return; }
+        if (action === 'save-inquiry') {
+          showToast('שומר את הפנייה כליד…');
+          await saveInquiry(id);
+          return;
         }
-        const phoneLink = button.getAttribute('href') || '';
-        if (phoneLink.startsWith('tel:')) window.location.href = phoneLink;
-        return;
+        if (action === 'open-saved') { setTab('leads'); selectLead(id); return; }
+        if (action === 'email-thanks' || action === 'email-balance') {
+          const lead = leadRows.find((x) => x.id === id);
+          if (!lead) throw new Error('תיק הלקוח לא נמצא ברשימה.');
+          openMail(lead, action === 'email-thanks' ? 'thanks' : 'balance');
+          return;
+        }
+        if (action === 'add-note') {
+          const note = $('activityNote')?.value.trim();
+          if (!note) { showToast('כתבו תחילה את סיכום השיחה או ההתכתבות.'); return; }
+          await addActivity(id, 'נוסף תיעוד צוות', 'note', note);
+          $('activityNote').value = '';
+          showToast('התיעוד נשמר בתיק הלקוח.');
+          return;
+        }
+        if (action === 'log-call') {
+          const phoneLink = control.getAttribute('href') || '';
+          await addActivity(id, 'נלחץ כפתור התקשרות ללקוח', 'call', 'המערכת תיעדה פתיחת פעולה להתקשרות; יש להוסיף סיכום שיחה ידני לאחר השיחה.');
+          if (phoneLink.startsWith('tel:')) window.location.href = phoneLink;
+          return;
+        }
+        if (action === 'remove-manager') {
+          if (!canManage(currentUser?.email)) throw new Error('אין הרשאה להסיר אנשי צוות.');
+          const email = control.dataset.email || '';
+          if (!email || !confirm('להסיר את ' + email + ' מרשימת אנשי הצוות?')) return;
+          await firestore.deleteDoc(firestore.doc(db, 'admins', email));
+          showToast('איש הצוות הוסר.');
+          return;
+        }
+      } catch (error) {
+        showError('הפעולה לא הושלמה: ' + (error?.message || String(error)));
+      } finally {
+        if (isButton && control.isConnected) {
+          control.disabled = false;
+          control.removeAttribute('aria-busy');
+          delete control.dataset.busy;
+          if (control.textContent !== originalText && action !== 'save-inquiry') control.textContent = originalText;
+        }
       }
-      if(action==='remove-manager'){
-        if(!canManage(currentUser?.email))return;
-        const email=button.dataset.email;
-        if(!confirm('להסיר את '+email+' מרשימת אנשי הצוות?'))return;
-        try{await firestore.deleteDoc(firestore.doc(db,'admins',email));showToast('איש הצוות הוסר.');}
-        catch(err){showError('לא ניתן להסיר את איש הצוות: '+err.message);}
-      }
-    });
+    }, true);
 
     document.addEventListener('change',async(e)=>{
       if(e.target.id==='leadStatus'){
@@ -563,8 +602,12 @@
         const oldStatus=lead.status||'new';
         if(oldStatus===newStatus)return;
         try{
-          await firestore.updateDoc(firestore.doc(db,'crm_leads',id),{status:newStatus,updatedAt:firestore.serverTimestamp()});
-          await addActivity(id,'סטטוס עודכן: '+(statuses[oldStatus]||oldStatus)+' ← '+statuses[newStatus],'status','');
+          const batch = firestore.writeBatch(db);
+          const leadRef = firestore.doc(db,'crm_leads',id);
+          const activityRef = firestore.doc(firestore.collection(leadRef,'activities'));
+          batch.update(leadRef,{status:newStatus,updatedAt:firestore.serverTimestamp(),lastActivityAt:firestore.serverTimestamp(),lastActivitySummary:'סטטוס עודכן: '+(statuses[oldStatus]||oldStatus)+' ← '+statuses[newStatus]});
+          batch.set(activityRef,{message:'סטטוס עודכן: '+(statuses[oldStatus]||oldStatus)+' ← '+statuses[newStatus],type:'status',note:'',actorEmail:currentUser.email,createdAt:firestore.serverTimestamp()});
+          await batch.commit();
           showToast('סטטוס הטיפול עודכן.');
         }catch(err){showError('לא ניתן לעדכן סטטוס: '+err.message);}
       }
