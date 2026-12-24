@@ -38,7 +38,7 @@ exports.sendCrmEmail = onCall({
   }
 
   const leadId = String(request.data?.leadId || '').trim();
-  const subject = String(request.data?.subject || '').replace(/[\\r\\n]+/g, ' ').trim();
+  const subject = String(request.data?.subject || '').replace(/[\r\n]+/g, ' ').trim();
   const body = String(request.data?.body || '').trim();
   const requestId = String(request.data?.requestId || '').trim();
 
@@ -52,7 +52,7 @@ exports.sendCrmEmail = onCall({
   if (!leadSnap.exists) throw new HttpsError('not-found', 'תיק הלקוח לא נמצא.');
   const lead = leadSnap.data() || {};
   const to = String(lead.customerEmail || lead.email || '').trim();
-  if (!to || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(to)) {
+  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
     throw new HttpsError('failed-precondition', 'בתיק הלקוח לא קיימת כתובת דוא"ל תקינה.');
   }
 
@@ -104,7 +104,7 @@ exports.sendCrmEmail = onCall({
     batch.set(activityRef, {
       message: 'נשלח מייל ללקוח',
       type: 'email_sent',
-      note: 'אל: ' + to + '\\nנושא: ' + subject,
+      note: 'אל: ' + to + '\nנושא: ' + subject,
       actorEmail,
       createdAt: admin.firestore.FieldValue.serverTimestamp()
     });
@@ -128,7 +128,7 @@ exports.sendCrmEmail = onCall({
     await activityRef.set({
       message: 'שליחת מייל נכשלה',
       type: 'email_failed',
-      note: 'ניסיון שליחה אל ' + to + '\\nנושא: ' + subject + '\\nסיבה: ' + safeMessage,
+      note: 'ניסיון שליחה אל ' + to + '\nנושא: ' + subject + '\nסיבה: ' + safeMessage,
       actorEmail,
       createdAt: admin.firestore.FieldValue.serverTimestamp()
     }).catch(() => {});
