@@ -484,10 +484,6 @@
 
             <!-- CTAs -->
             <div class="flex flex-wrap items-center gap-3 pt-1">
-              <button type="button" data-nav="contact"
-                      class="bg-gold-light hover:bg-gold text-navy-darkest font-heebo font-extrabold text-sm sm:text-base px-7 py-3.5 rounded-full transition shadow-lg">
-                לבדיקה ותיאום שיחה
-              </button>
               <button type="button" data-nav="m360"
                       class="bg-white/10 hover:bg-white/20 border border-white/25 text-white font-heebo font-bold text-sm sm:text-base px-6 py-3.5 rounded-full transition">
                 הכירו את משכנתא 360
@@ -499,21 +495,6 @@
           <!-- Left Column: Official 360 Mark + Interactive 5-Year Dot Track -->
           <div class="lg:col-span-5 flex flex-col items-center">
             <div class="w-full max-w-md rounded-3xl hero-glass-panel p-6 sm:p-7 shadow-2xl">
-              <!-- Official Optically Balanced 360 Logo (NO bar chart inside, NO inner dot, 45° clean gold handle) -->
-              <div class="flex flex-col items-center pb-5 border-b border-white/15">
-                <span class="text-xs font-heebo font-bold text-gold-light tracking-[0.22em] mb-1">משכנתא</span>
-                <svg viewBox="0 0 220 106" class="w-44 h-auto" aria-label="לוגו משכנתא 360">
-                  <text x="113" y="76" text-anchor="end" direction="ltr" style="direction:ltr;unicode-bidi:isolate" font-family="Heebo, sans-serif" font-weight="900" font-size="80" fill="#FFFFFF">36</text>
-                  <defs><linearGradient id="lens360" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".55" stop-color="#D9DEE5"/><stop offset="1" stop-color="#E5C76B"/></linearGradient></defs>
-                  <ellipse cx="148" cy="48" rx="24.5" ry="29.5" fill="none" stroke="url(#lens360)" stroke-width="11.5" />
-                  <line x1="167.5" y1="68.5" x2="190" y2="91" stroke="#E5C76B" stroke-width="9" stroke-linecap="round" />
-                </svg>
-                <div class="flex items-center gap-1.5 w-44 mt-1">
-                  <span class="brand-line-dark choreo-line flex-1"></span>
-                  <span class="choreo-dot choreo-dot-3 w-2.5 h-2.5 rounded-full bg-gold-light shrink-0"></span>
-                </div>
-              </div>
-
               <!-- Interactive 5-Year Track -->
               <div class="pt-5">
                 <div class="flex items-center justify-between text-[11px] font-heebo font-semibold text-white/70 mb-3">
@@ -735,6 +716,99 @@
 
     <!-- ==================== VIEW 3: CALCULATOR ==================== -->
     <section id="view-calc" class="page-view">
+<div id="nc" dir="rtl">
+<div class="hero-stage text-white -mt-20 pt-32 pb-16 text-center px-4"><h1 class="font-heebo font-black text-4xl sm:text-5xl">בדקו את המשכנתא שלכם</h1><p class="text-lg text-white/80 mt-3">הזיזו את הנקודות וקבלו הערכה ראשונית.</p></div>
+<div class="signature-track w-full"></div>
+<div class="cream-band py-14 px-4">
+<div class="nc-card">
+<label><span>סכום המשכנתא המקורי<output data-for="ncAmount" data-unit="₪" dir="auto">₪1,200,000</output></span><input id="ncAmount" type="range" min="100000" max="4000000" step="10000" value="1200000" class="brand-slider"></label>
+<label><span>יתרת המשכנתא היום<output data-for="ncBalance" data-unit="₪" dir="auto">₪1,000,000</output></span><input id="ncBalance" type="range" min="50000" max="4000000" step="10000" value="1000000" class="brand-slider"></label>
+<label><span>לכמה שנים לקחתם<output data-for="ncTotal" data-unit="y" dir="auto">25 שנים</output></span><input id="ncTotal" type="range" min="4" max="30" step="1" value="25" class="brand-slider"></label>
+<label><span>כמה שנים נשארו לכם<output data-for="ncLeft" data-unit="y" dir="auto">20 שנים</output></span><input id="ncLeft" type="range" min="1" max="30" step="1" value="20" class="brand-slider"></label>
+<label><span>החזר חודשי נוכחי<output data-for="ncPay" data-unit="₪" dir="auto">₪6,000</output></span><input id="ncPay" type="range" min="1000" max="30000" step="100" value="6000" class="brand-slider"></label>
+<button type="button" id="ncGo">בדיקה</button>
+<div id="ncResult" aria-live="polite" hidden><p id="ncText"></p><button type="button" id="ncLead">השאירו פרטים</button><a id="ncMail">✉ פנייה במייל</a></div>
+<small>התוצאה היא הערכה ראשונית של מנוע חישוב לפי כללים מוגדרים ונתונים שהזנתם. היא אינה ייעוץ ואינה מבטיחה חיסכון. ביצוע מיחזור מתומחר בנפרד.</small>
+</div></div></div>
+<script>
+(() => {
+  const REF = 4.8; // ריבית ייחוס (%) – יצחק מעדכן. קל"צ ממוצעת באוקטובר 2026: 4.81
+  const MIN_LEFT = 8, MIN_BALANCE = 300000, GAP = 0.5;
+  const $ = (id) => document.getElementById(id);
+  let summary = '';
+  const estimate = (bal, years, pay) => {
+    const n = years * 12; let lo = 0, hi = 15;
+    for (let i = 0; i < 50; i++) {
+      const mid = (lo + hi) / 2, r = mid / 1200, p = r ? bal * r / (1 - Math.pow(1 + r, -n)) : bal / n;
+      p > pay ? hi = mid : lo = mid;
+    }
+    return lo;
+  };
+  $('ncGo').onclick = () => {
+    const [amount, bal, total, left, pay] = ['ncAmount','ncBalance','ncTotal','ncLeft','ncPay'].map((id) => Number($(id).value));
+    $('ncResult').hidden = false;
+    const fail = (t) => { $('ncText').textContent = t; $('ncLead').hidden = $('ncMail').hidden = true; };
+    if (!(amount > 0 && bal > 0 && total > 0 && left > 0 && pay > 0)) return fail('נא למלא את כל חמשת השדות.');
+    const rate = estimate(bal, left, pay);
+    if (left > total || bal > amount * 1.5 || pay * left * 12 < bal || rate > 14.9) return fail('הנתונים לא מסתדרים זה עם זה. בדקו את היתרה, השנים וההחזר.');
+    let result, text;
+    if (left >= MIN_LEFT && bal >= MIN_BALANCE && rate >= REF + GAP) {
+      result = 'פוטנציאל משמעותי';
+      text = 'המערכת זיהתה כי ייתכן שיש לכם פוטנציאל לחיסכון משמעותי. השאירו פרטים ונבדוק לעומק, ללא התחייבות.';
+    } else if (rate > REF) {
+      result = 'כדאי לבדוק';
+      text = 'ייתכן שיש מקום לשיפור. נשמח לבדוק.';
+    } else {
+      result = 'לא זוהה';
+      text = 'המערכת לא זיהתה, לפי הנתונים שהזנתם, פוטנציאל ברור לחיסכון. אפשר להשאיר פרטים לבדיקה אנושית, ללא התחייבות וללא תשלום.';
+    }
+    $('ncText').textContent = text; $('ncLead').hidden = $('ncMail').hidden = false;
+    summary = `נתוני המחשבון: סכום מקורי ${amount}, יתרה ${bal}, תקופה ${total} שנים, נשארו ${left}, החזר ${pay}. ריבית משוערת ${rate.toFixed(2)}%. תוצאה: ${result}`;
+    $('ncMail').href = `mailto:y0534154758@gmail.com?subject=${encodeURIComponent('בדיקת משכנתא מהמחשבון')}&body=${encodeURIComponent(summary + '\r\n\r\nשם מלא: \r\nטלפון: ')}`;
+  };
+  $('nc').addEventListener('input', () => { $('ncResult').hidden = true; });
+  $('ncLead').onclick = () => {
+    document.querySelector('[data-nav="contact"]').click();
+    const form = document.querySelector('#view-contact form');
+    let box = form.querySelector('textarea');
+    if (!box) { box = document.createElement('textarea'); box.rows = 4; form.prepend(box); }
+    box.value = summary;
+    $('fullName').focus();
+  };
+})();
+</script>
+<style>
+#nc{max-width:30rem;margin:0 auto;padding:8rem 1rem 4rem;color:#1B3B5F}
+#nc h2{font:800 2rem Heebo,sans-serif;text-align:center;margin-bottom:1.5rem}
+.nc-card{background:#fff;border-radius:24px;padding:1.5rem}
+.nc-card label{display:block;font-weight:700;margin-bottom:1rem}
+.nc-card input{display:block;width:100%;margin-top:.35rem;padding:.75rem 1rem;border:1.5px solid #7A8B99;border-radius:12px;color:#1B3B5F;background:#FAF8F5}
+#ncGo,#ncLead{width:100%;padding:.9rem;border-radius:999px;background:#1B3B5F;color:#fff;font-weight:800}
+#ncResult{margin-top:1.25rem;padding:1.25rem;border-radius:16px;background:#FAF8F5;font-weight:700;text-align:center}
+#ncResult p{margin-bottom:1rem}
+#ncMail{display:block;margin-top:.75rem;text-decoration:underline}
+#ncLead[hidden],#ncMail[hidden]{display:none}
+.nc-card small{display:block;margin-top:1rem;line-height:1.6;color:#334155}
+</style>
+<script>
+document.querySelectorAll('#nc output').forEach((o) => {
+  const input = document.getElementById(o.dataset.for);
+  input.addEventListener('input', () => {
+    const v = Number(input.value);
+    o.textContent = o.dataset.unit === '₪' ? '₪' + v.toLocaleString('en-US') : v + ' שנים';
+  });
+});
+</script>
+<style>
+#nc{max-width:none;padding:0}
+.nc-card{max-width:36rem;margin:0 auto;padding:2rem 1.5rem}
+.nc-card label{margin-bottom:1.75rem}
+.nc-card label span{display:flex;justify-content:space-between;gap:1rem;margin-bottom:.75rem}
+.nc-card output{font:900 1.2rem Heebo,sans-serif}
+.nc-card input[type="range"]{margin:0;padding:0;border:0;border-radius:999px;background:linear-gradient(90deg,#C59B27,#7A8B99,#1B3B5F)}
+</style>
+
+<div style="display:none">
       <div class="hero-stage text-white -mt-20 pt-32 pb-16">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 text-right space-y-3">
           <h1 class="font-heebo font-black text-4xl sm:text-5xl">מחשבון משכנתא וחיסכון במיחזור</h1>
@@ -806,7 +880,8 @@
           </div>
         </div>
       </div>
-    </section>
+    </div>
+</section>
 
     <!-- ==================== VIEW 4: ABOUT ==================== -->
     <section id="view-about" class="page-view">
@@ -1293,5 +1368,90 @@
       }
     })();
   </script>
+<script>
+(() => {
+  const TO = 'y0534154758@gmail.com';
+  const mail = (subject, body) => `mailto:${TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\n/g, '\r\n'))}`;
+  const general = mail('פנייה לתיאום שיחה – ייעוץ משכנתאות',
+    'שלום יצחק,\n\nאשמח לתאם שיחה.\n\nשם מלא: \nטלפון: \nהנושא (משכנתא חדשה / בדיקת מיחזור / משכנתא 360): \nכמה מילים: \n\nתודה');
+  const make = (text, cls) => {
+    const a = document.createElement('a');
+    a.href = general; a.className = 'mail-btn ' + (cls || ''); a.textContent = '✉ ' + text;
+    return a;
+  };
+  // next to every static WhatsApp link
+  document.querySelectorAll('a[href^="https://wa.me"]').forEach((wa) => {
+    const inHeader = !!wa.closest('header') && wa.offsetParent !== null && wa.offsetHeight < 48;
+    wa.after(make(inHeader ? 'מייל' : 'פנייה במייל'));
+  });
+  // calculator: template with the numbers on screen
+  const calcBtn = document.getElementById('sendCalcToContact');
+  if (calcBtn) {
+    const a = make('שליחת הנתונים במייל', 'mail-wide');
+    a.addEventListener('click', () => {
+      const v = (id) => { const el = document.getElementById(id); return el ? (el.value || el.textContent).trim() : ''; };
+      const l = (id, name) => `${name}: ${v(id + 'Label') || v(id)}`;
+      a.href = mail('בדיקת מיחזור – נתונים מהמחשבון', ['שלום יצחק,', '', 'אשמח לבדיקה אישית של הנתונים:',
+        l('calcAmount', 'סכום'), l('calcYears', 'שנים'), l('calcRate', 'ריבית נוכחית'), l('calcTargetRate', 'ריבית יעד'),
+        `החזר חודשי נוכחי: ${v('resMonthly')}`, `החזר חודשי משוער: ${v('resTargetMonthly')}`, '', 'שם מלא: ', 'טלפון: '].join('\n'));
+    });
+    calcBtn.after(a);
+  }
+  // contact form: send the filled details by email
+  const submit = document.querySelector('#view-contact form [type="submit"]');
+  if (submit) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'mail-btn mail-wide'; b.textContent = '✉ שליחת הפרטים במייל';
+    b.addEventListener('click', () => {
+      const form = submit.closest('form');
+      const lines = [...form.querySelectorAll('input, select, textarea')].filter((f) => f.value && !['radio', 'checkbox'].includes(f.type) || f.checked)
+        .map((f) => `${(f.labels && f.labels[0] ? f.labels[0].textContent : f.name || f.id).trim()}: ${f.value}`);
+      location.href = mail('פנייה מהאתר – ייעוץ משכנתאות', ['שלום יצחק,', '', ...lines, '', 'תודה'].join('\n'));
+    });
+    submit.after(b);
+  }
+})();
+</script>
+<style>
+.mail-btn{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;margin:.5rem;padding:.6rem 1.25rem;border:2px solid #C59B27;border-radius:999px;background:#FAF8F5;color:#1B3B5F;font:700 .9rem Heebo,sans-serif;white-space:nowrap;cursor:pointer}
+.mail-btn:hover{background:#E5C76B}
+.mail-wide{display:flex;width:100%;margin:.75rem 0 0;padding-block:.8rem}
+header .mail-btn{padding:.4rem .9rem;margin:0 .35rem}
+@media (max-width:640px){header .mail-btn:not(#mobileMenu *){display:none}}
+</style>
+<script type="module" src="./auth.js"></script>
+<script>
+(() => {
+  const col = document.querySelector('#heroChoreo .lg\\:col-span-7');
+  const dot = col && col.querySelector('.choreo-dot');
+  if (!dot) return;
+  const row = dot.parentElement, line = row.querySelector('.choreo-line') || row;
+  row.classList.add('drag-row'); dot.classList.add('drag-dot');
+  dot.tabIndex = 0; dot.setAttribute('role', 'slider'); dot.setAttribute('aria-label', 'הזזת הנקודה על הקו');
+  dot.setAttribute('aria-valuemin', 0); dot.setAttribute('aria-valuemax', 100);
+  let pos = 0, drag = false; // 0 = left end (home), 1 = right end
+  const home = () => { const r = dot.getBoundingClientRect(); return r.left + r.width / 2 - (parseFloat(dot.style.translate) || 0); };
+  const set = (p) => {
+    pos = Math.max(0, Math.min(1, p));
+    const max = line.getBoundingClientRect().right - home();
+    dot.style.translate = `${pos * max}px 0`;
+    dot.setAttribute('aria-valuenow', Math.round(pos * 100));
+  };
+  const at = (x) => set((x - home()) / (line.getBoundingClientRect().right - home()));
+  row.addEventListener('pointerdown', (e) => { drag = true; row.setPointerCapture(e.pointerId); at(e.clientX); e.preventDefault(); });
+  row.addEventListener('pointermove', (e) => { if (drag) at(e.clientX); });
+  ['pointerup', 'pointercancel'].forEach((t) => row.addEventListener(t, () => { drag = false; }));
+  dot.addEventListener('keydown', (e) => {
+    const d = { ArrowRight: .05, ArrowLeft: -.05 }[e.key];
+    if (d) { e.preventDefault(); set(pos + d); }
+  });
+  window.addEventListener('resize', () => set(pos));
+})();
+</script>
+<style>
+.drag-row{cursor:grab;touch-action:none;user-select:none;padding-block:14px}
+.drag-row:active{cursor:grabbing}
+.drag-dot{position:relative;z-index:2;scale:1.35}
+</style>
 </body>
 </html>
