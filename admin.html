@@ -16,7 +16,7 @@ const F=await import(V+'firebase-firestore.js');
 const app=initializeApp(config),auth=A.getAuth(app),db=F.getFirestore(app);
 let stop=[];
 $('auth').onclick=()=>auth.currentUser?A.signOut(auth):A.signInWithPopup(auth,new A.GoogleAuthProvider());
-$('add').onclick=async()=>{const m=$('email').value.trim().toLowerCase();if(!/^[^\\s@]+@gmail\\.com$/.test(m)){alert('יש להזין כתובת Gmail תקינה.');return;}try{await F.setDoc(F.doc(db,'admins',m),{added:F.serverTimestamp()});$('email').value='';}catch(e){alert('לא ניתן להוסיף מנהל: '+e.message);}};
+$('add').onclick=async()=>{const m=$('email').value.trim().toLowerCase();if(!m.includes('@')||!m.endsWith('@gmail.com')){alert('יש להזין כתובת Gmail תקינה.');return;}try{await F.setDoc(F.doc(db,'admins',m),{added:F.serverTimestamp()});$('email').value='';}catch(e){alert('לא ניתן להוסיף מנהל: '+e.message);}};
 A.onAuthStateChanged(auth,(u)=>{
   stop.forEach((f)=>f());stop=[];$('leads').replaceChildren();$('admins').replaceChildren();$('owner').hidden=true;
   $('auth').textContent=u?'יציאה':'כניסה עם גוגל';$('msg').textContent=u?u.email:'';
