@@ -28,7 +28,7 @@ A.onAuthStateChanged(auth,(u)=>{
       a.append(b);return a;}));
   },()=>{$('msg').textContent=u.email+' – אין לחשבון הזה הרשאה לצפות בפניות.';}));
   if(canManage(u.email)){$('owner').hidden=false;stop.push(F.onSnapshot(F.collection(db,'admins'),(snap)=>{
-    $('admins').replaceChildren(...snap.docs.map((d)=>{const li=el('li',d.id+' '),b=el('button','הסרה');b.onclick=async()=>{try{await F.deleteDoc(d.ref);}catch(e){alert('לא ניתן להסיר מנהל: '+e.message);}};li.append(b);return li;}));
+    const fixed=MANAGERS.map(email=>el('li',email+' — מנהל-על (קבוע)'));const added=snap.docs.filter(d=>!MANAGERS.includes(d.id.toLowerCase())).map(d=>{const li=el('li',d.id+' '),b=el('button','הסרה');b.onclick=async()=>{try{await F.deleteDoc(d.ref);}catch(e){alert('לא ניתן להסיר מנהל: '+e.message);}};li.append(b);return li;});$('admins').replaceChildren(...fixed,...added);
   },(e)=>{$('msg').textContent='שגיאה בטעינת רשימת המנהלים: '+e.message;}));}
 });}
 </script></body></html>
