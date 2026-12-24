@@ -558,7 +558,16 @@
       if (!functionsSDK || !functionsInstance) throw new Error('שירות שליחת המייל עדיין לא הופעל.');
       const requestId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'mail-' + Date.now() + '-' + Math.random().toString(36).slice(2);
       const send = functionsSDK.httpsCallable(functionsInstance,'sendCrmEmail');
-      const result = await send({leadId:id,subject,body,requestId});
+      let result;
+      try {
+        result = await send({leadId:id,subject,body,requestId});
+      } catch (error) {
+        const code = String(error?.code || '');
+        if (code.includes('not-found')) throw new Error('שירות שליחת המייל עדיין לא נפרס ב-Firebase. יש להשלים את ההפעלה החד־פעמית לפי מדריך ההפעלה.');
+        if (code.includes('permission-denied')) throw new Error('לחשבון המחובר אין הרשאה לשלוח מיילים ממערכת הניהול.');
+        if (code.includes('failed-precondition')) throw new Error('לא ניתן לשלוח: בדקו את כתובת הדוא״ל השמורה בתיק הלקוח.');
+        throw new Error(error?.message || 'השליחה נכשלה. בדקו את החיבור ואת הגדרות שרת הדואר.');
+      }
       if (result.data?.status !== 'sent') throw new Error('בקשת השליחה עדיין בטיפול. בדקו את היסטוריית המיילים לפני ניסיון נוסף.');
       showToast(result.data?.trackingWarning
         ? 'המייל נשלח ל-' + recipient + ', אך יש בעיה בעדכון יומן המערכת: ' + result.data.trackingWarning
