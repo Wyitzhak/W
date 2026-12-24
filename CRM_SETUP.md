@@ -26,7 +26,7 @@
    - כתובת שולח מאומתת
    - כתובת להשבת מיילים (Reply-To). אם אין כתובת נפרדת, משתמשים באותה כתובת של השולח.
 3. להוריד את קובצי הפרויקט מ-GitHub באמצעות Code → Download ZIP ולחלץ את התיקייה במחשב.
-4. להתקין Node.js 20 ומעלה ואת Firebase CLI. לאחר התקנת Node.js, לפתוח חלון Terminal / שורת פקודה ולהריץ:
+4. להתקין Node.js 22 ומעלה ואת Firebase CLI. לאחר התקנת Node.js, לפתוח חלון Terminal / שורת פקודה ולהריץ:
 
 ```bash
 npm install -g firebase-tools
