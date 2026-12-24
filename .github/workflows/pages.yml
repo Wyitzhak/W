@@ -56,10 +56,15 @@ jobs:
         with:
           enablement: true
 
+      - name: Prepare website directory
+        run: |
+          mkdir -p public
+          cp index.html public/index.html
+
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
         with:
-          path: index.html
+          path: public
 
       - name: Deploy to GitHub Pages
         id: deployment
