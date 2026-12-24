@@ -443,6 +443,12 @@
         (saved ? '<span class="badge b-done">הפנייה כבר נשמרה כליד</span><button class="btn btn-primary" data-action="open-saved" data-id="' + escapeHTML(saved) + '">מעבר לתיק הלקוח</button>' : '<button class="btn btn-gold" data-action="save-inquiry" data-id="' + escapeHTML(row.id) + '">＋ שמור כליד</button>') +
         '</div>';
     }
+    function renderActivityHistory() {
+      return activityRows.length ? activityRows.map((a) =>
+        '<div class="activity"><div class="activity-title">' + escapeHTML(a.message || a.type || 'פעולה') + '</div><div class="activity-meta">' + escapeHTML(dateText(a.createdAt)) + ' · ' + escapeHTML(a.actorEmail || '') + '</div>' +
+        (a.note ? '<div class="activity-text">' + escapeHTML(a.note) + '</div>' : '') + '</div>'
+      ).join('') : '<p class="activity-text">עדיין אין תיעוד. אחרי כל שיחה או פעולה מומלץ להוסיף כאן סיכום קצר.</p>';
+    }
     function renderEmailHistory(lead) {
       const d = normalized(lead);
       if (!emailRows.length) return '<p class="activity-text">עדיין לא נשלחו מיילים מתוך המערכת.</p>';
@@ -458,10 +464,7 @@
       if (!row) { renderEmptyDetail(); return; }
       const d = normalized(row);
       const status = row.status || 'new';
-      const activityHTML = activityRows.length ? activityRows.map((a) =>
-        '<div class="activity"><div class="activity-title">' + escapeHTML(a.message || a.type || 'פעולה') + '</div><div class="activity-meta">' + escapeHTML(dateText(a.createdAt)) + ' · ' + escapeHTML(a.actorEmail || '') + '</div>' +
-        (a.note ? '<div class="activity-text">' + escapeHTML(a.note) + '</div>' : '') + '</div>'
-      ).join('') : '<p class="activity-text">עדיין אין תיעוד. אחרי כל שיחה או פעולה מומלץ להוסיף כאן סיכום קצר.</p>';
+      const activityHTML = renderActivityHistory();
       const emailHTML = renderEmailHistory(row);
       const assignees = [...new Set([...MANAGERS,...teamRows.map((x)=>x.id)])].filter(Boolean);
       const assigneeOptions = '<option value="">לא הוקצה</option>' + assignees.map((email) => '<option value="' + escapeHTML(email) + '" ' + (row.assignedTo===email?'selected':'') + '>' + escapeHTML(email) + '</option>').join('');
@@ -492,7 +495,7 @@
         '<p class="footnote">לאחר הפעלה חד־פעמית של שירות הדואר, המייל יישלח דרך שרת מאובטח והמערכת תציג אם השליחה הצליחה או נכשלה. <a href="https://github.com/Wyitzhak/W/blob/main/CRM_SETUP.md" target="_blank" rel="noopener">מדריך הפעלת השליחה</a>.</p></div>' +
         '<div class="detail-section"><h3>היסטוריית מיילים</h3><div id="emailHistory" class="email-history">' + emailHTML + '</div></div>' +
         '<div class="detail-section"><h3>תיעוד שיחה או פעולה</h3><textarea id="activityNote" class="control" placeholder="סכמו שיחה, מייל, מסמך שהתקבל או פעולה שהצוות ביצע..."></textarea><button class="btn btn-primary btn-small" data-action="add-note" data-id="' + escapeHTML(row.id) + '" style="margin-top:9px">שמירת תיעוד בתיק</button></div>' +
-        '<div class="detail-section"><h3>היסטוריית טיפול</h3><div class="timeline">' + activityHTML + '</div></div>';
+        '<div class="detail-section"><h3>היסטוריית טיפול</h3><div id="activityHistory" class="timeline">' + activityHTML + '</div></div>';
     }
     function composeTemplate(lead,kind) {
       const d = normalized(lead);
@@ -581,7 +584,8 @@
       const q = firestore.query(firestore.collection(db,'crm_leads',id,'activities'),firestore.orderBy('createdAt','desc'));
       activityUnsub = firestore.onSnapshot(q,(snap) => {
         activityRows = snap.docs.map((d) => ({id:d.id,...d.data()}));
-        if (selectedType === 'lead' && selectedId === id) renderLeadDetail();
+        const history = $('activityHistory');
+        if (selectedType === 'lead' && selectedId === id && history) history.innerHTML = renderActivityHistory();
       },(e) => showError('לא ניתן לטעון את היסטוריית הפעולות: ' + e.message));
       const mailQuery = firestore.collection(db,'crm_leads',id,'email_messages');
       emailUnsub = firestore.onSnapshot(mailQuery,(snap) => {
