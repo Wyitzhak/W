@@ -5,7 +5,7 @@ service cloud.firestore {
       return request.auth != null && request.auth.token.email_verified == true;
     }
 
-    // Both the client owner and the site developer can manage admins.
+    // יצחק ומפתח האתר הם מנהלי-על קבועים.
     function manager() {
       return signed() && request.auth.token.email in [
         'y0534154758@gmail.com',
@@ -13,6 +13,7 @@ service cloud.firestore {
       ];
     }
 
+    // מנהל-על או משתמש שנוסף לרשימת המנהלים.
     function admin() {
       return manager() || (
         signed() &&
@@ -20,18 +21,44 @@ service cloud.firestore {
       );
     }
 
+    // תיבת הפניות מהאתר. לקוח מחובר יכול ליצור פנייה;
+    // רק צוות מורשה יכול לצפות, לעדכן או למחוק.
     match /leads/{id} {
       allow create: if signed()
-        && request.resource.data.keys().hasOnly(['uid','email','details','createdAt'])
+        && request.resource.data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'phone', 'customerEmail',
+          'topic', 'bank', 'notes', 'details', 'source', 'createdAt'
+        ])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == request.auth.token.email
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() > 0
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() > 0
+        && request.resource.data.customerEmail is string
+        && request.resource.data.customerEmail.size() > 3
+        && request.resource.data.topic is string
+        && request.resource.data.bank is string
+        && request.resource.data.notes is string
         && request.resource.data.details is string
-        && request.resource.data.details.size() < 3000
+        && request.resource.data.details.size() <= 3000
+        && request.resource.data.source == 'website'
         && request.resource.data.createdAt == request.time;
 
-      allow read, delete: if admin();
+      allow read, update, delete: if admin();
     }
 
+    // לידים שנשמרו מתיבת הפניות.
+    match /crm_leads/{leadId} {
+      allow read, create, update, delete: if admin();
+
+      // יומן שיחות, מיילים, הערות ופעולות שבוצעו מול הלקוח.
+      match /activities/{activityId} {
+        allow read, create: if admin();
+      }
+    }
+
+    // רק מנהלי-העל הקבועים יכולים להוסיף או להסיר מנהלים.
     match /admins/{email} {
       allow read, write: if manager();
     }
