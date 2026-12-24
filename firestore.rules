@@ -1,19 +1,39 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signed() { return request.auth != null && request.auth.token.email_verified == true; }
-    function owner() { return signed() && request.auth.token.email == 'y0534154758@gmail.com'; }
-    function admin() { return owner() || (signed() && exists(/databases/$(database)/documents/admins/$(request.auth.token.email))); }
+    function signed() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    // Both the client owner and the site developer can manage admins.
+    function manager() {
+      return signed() && request.auth.token.email in [
+        'y0534154758@gmail.com',
+        'eldg0583206@gmail.com'
+      ];
+    }
+
+    function admin() {
+      return manager() || (
+        signed() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.token.email))
+      );
+    }
 
     match /leads/{id} {
       allow create: if signed()
         && request.resource.data.keys().hasOnly(['uid','email','details','createdAt'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email == request.auth.token.email
-        && request.resource.data.details is string && request.resource.data.details.size() < 3000
+        && request.resource.data.details is string
+        && request.resource.data.details.size() < 3000
         && request.resource.data.createdAt == request.time;
+
       allow read, delete: if admin();
     }
-    match /admins/{email} { allow read, write: if owner(); }
+
+    match /admins/{email} {
+      allow read, write: if manager();
+    }
   }
 }
