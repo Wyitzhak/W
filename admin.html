@@ -253,6 +253,29 @@
   </div>
   <div id="toast" class="toast hidden"></div>
 
+  <script>
+    // אבחון תקלות טעינה בדף הניהול — מוצג למשתמש במקום כשל שקט.
+    (function () {
+      function reportAdminBootError(message) {
+        function show() {
+          var box = document.getElementById('accessError');
+          if (!box) return;
+          box.textContent = 'תקלה בהפעלת מערכת הניהול: ' + message + ' — יש לרענן את הדף. אם התקלה חוזרת, יש להעביר את ההודעה לתמיכה.';
+          box.classList.remove('hidden');
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show, { once: true });
+        else show();
+      }
+      window.addEventListener('error', function (event) {
+        var message = event.message || (event.target && (event.target.src || event.target.href)) || 'שגיאה בטעינת קובץ JavaScript';
+        reportAdminBootError(message);
+      }, true);
+      window.addEventListener('unhandledrejection', function (event) {
+        var reason = event.reason;
+        reportAdminBootError(reason && reason.message ? reason.message : String(reason || 'שגיאה לא מזוהה'));
+      });
+    })();
+  </script>
   <script type="module">
     import { config, MANAGERS } from './firebase-config.js';
     const CDN = 'https://www.gstatic.com/firebasejs/10.12.2/';
