@@ -726,6 +726,7 @@
 <label><span>לכמה שנים לקחתם<output data-for="ncTotal" data-unit="y" dir="auto">25 שנים</output></span><input id="ncTotal" type="range" min="4" max="30" step="1" value="25" class="brand-slider"></label>
 <label><span>כמה שנים נשארו לכם<output data-for="ncLeft" data-unit="y" dir="auto">20 שנים</output></span><input id="ncLeft" type="range" min="1" max="30" step="1" value="20" class="brand-slider"></label>
 <label><span>החזר חודשי נוכחי<output data-for="ncPay" data-unit="₪" dir="auto">₪6,000</output></span><input id="ncPay" type="range" min="1000" max="30000" step="100" value="6000" class="brand-slider"></label>
+<label class="bank-field"><span>באיזה בנק מתנהלת המשכנתא?</span><select id="ncBank" class="w-full px-4 py-3 rounded-2xl border border-navy/15 bg-cream focus:bg-white focus:border-gold focus:outline-none transition">`+bankOptions+`</select></label>
 <button type="button" id="ncGo">בדיקה</button>
 <div id="ncResult" aria-live="polite" hidden><p id="ncText"></p><button type="button" id="ncLead">השאירו פרטים לבדיקה</button></div>
 <small>התוצאה היא הערכה ראשונית של מנוע חישוב לפי כללים מוגדרים ונתונים שהזנתם. היא אינה ייעוץ ואינה מבטיחה חיסכון. ביצוע מיחזור מתומחר בנפרד.</small>
@@ -763,12 +764,14 @@
       text = 'המערכת לא זיהתה, לפי הנתונים שהזנתם, פוטנציאל ברור לחיסכון. אפשר להשאיר פרטים לבדיקה אנושית, ללא התחייבות וללא תשלום.';
     }
     $('ncText').textContent = text; $('ncLead').hidden = false;
-    summary = `נתוני המחשבון: סכום מקורי ${amount}, יתרה ${bal}, תקופה ${total} שנים, נשארו ${left}, החזר ${pay}. ריבית משוערת ${rate.toFixed(2)}%. תוצאה: ${result}`;
+    summary = `נתוני המחשבון: סכום מקורי ${amount}, יתרה ${bal}, תקופה ${total} שנים, נשארו ${left}, החזר ${pay}. ריבית משוערת ${rate.toFixed(2)}%. בנק: ${$('ncBank').value || 'לא צוין'}. תוצאה: ${result}`;
   };
   $('nc').addEventListener('input', () => { $('ncResult').hidden = true; });
   $('ncLead').onclick = () => {
     document.querySelector('[data-nav="contact"]').click();
     const form = document.querySelector('#view-contact form');
+    const bankField = document.getElementById('bank');
+    if (bankField) bankField.value = $('ncBank').value;
     let box = form.querySelector('textarea');
     if (!box) { box = document.createElement('textarea'); box.rows = 4; form.prepend(box); }
     box.value = summary;
@@ -987,6 +990,10 @@ document.querySelectorAll('#nc output').forEach((o) => {
                   </div>
                 </div>
                 <div>
+                  <label for="customerEmail" class="block text-sm font-heebo font-bold text-navy mb-1.5">כתובת דוא״ל ליצירת קשר *</label>
+                  <input type="email" id="customerEmail" required placeholder="name@example.com" dir="ltr" class="w-full px-4 py-3 rounded-2xl border border-navy/15 bg-cream focus:bg-white focus:border-gold focus:outline-none transition text-left" />
+                </div>
+                <div>
                   <label for="topic" class="block text-sm font-heebo font-bold text-navy mb-1.5">במה אפשר לעזור?</label>
                   <select id="topic" class="w-full px-4 py-3 rounded-2xl border border-navy/15 bg-cream focus:bg-white focus:border-gold focus:outline-none transition">
                     <option value="משכנתא חדשה">משכנתא חדשה</option>
@@ -994,6 +1001,10 @@ document.querySelectorAll('#nc output').forEach((o) => {
                     <option value="מיחזור משכנתא">מיחזור משכנתא</option>
                     <option value="שאלה כללית">שאלה כללית</option>
                   </select>
+                </div>
+                <div>
+                  <label for="bank" class="block text-sm font-heebo font-bold text-navy mb-1.5">באיזה בנק מתנהלת המשכנתא?</label>
+                  <select id="bank" class="w-full px-4 py-3 rounded-2xl border border-navy/15 bg-cream focus:bg-white focus:border-gold focus:outline-none transition">`+bankOptions+`</select>
                 </div>
                 <div>
                   <label for="notes" class="block text-sm font-heebo font-bold text-navy mb-1.5">הערה קצרה (אופציונלי)</label>
@@ -1287,6 +1298,9 @@ document.querySelectorAll('#nc output').forEach((o) => {
           const topicSelect = document.getElementById('topic');
           const notesEl = document.getElementById('notes');
           if (topicSelect) topicSelect.value = 'מיחזור משכנתא';
+          const bankField = document.getElementById('bank');
+          const ncBankField = document.getElementById('ncBank');
+          if (bankField && ncBankField) bankField.value = ncBankField.value;
           if (notesEl) {
             notesEl.value = `בדקתי במחשבון: סכום ${formatILS(Number(calcAmount.value))}, תקופה ${calcYears.value} שנים, ריבית נוכחית ${Number(calcRate.value).toFixed(1)}%, יעד להשוואה ${Number(calcTargetRate.value).toFixed(1)}%.`;
           }
