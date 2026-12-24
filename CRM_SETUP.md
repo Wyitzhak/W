@@ -25,15 +25,21 @@
    - סיסמה או סיסמת אפליקציה
    - כתובת שולח מאומתת
    - כתובת להשבת מיילים (Reply-To), אם שונה
-3. במחשב שיש בו את תיקיית האתר, יש להתקין Node.js 20 ומעלה ואת Firebase CLI.
-4. לפתוח חלון Terminal / שורת פקודה בתוך תיקיית האתר ולהריץ:
+3. להוריד את קובצי הפרויקט מ-GitHub באמצעות Code → Download ZIP ולחלץ את התיקייה במחשב.
+4. להתקין Node.js 20 ומעלה ואת Firebase CLI. לאחר התקנת Node.js, לפתוח חלון Terminal / שורת פקודה ולהריץ:
+
+```bash
+npm install -g firebase-tools
+```
+
+5. לפתוח Terminal בתוך תיקיית הפרויקט שחולצה ולהריץ:
 
 ```bash
 firebase login
 npm install --prefix functions
 ```
 
-5. לשמור את פרטי SMTP כ-Secrets. כל פקודה תבקש להקליד ערך באופן מאובטח:
+6. לשמור את פרטי SMTP כ-Secrets. כל פקודה תבקש להקליד ערך באופן מאובטח:
 
 ```bash
 firebase functions:secrets:set SMTP_HOST
@@ -46,13 +52,13 @@ firebase functions:secrets:set MAIL_REPLY_TO
 
 דוגמה לפורמט של MAIL_FROM: `Izchak Wolf <mail@your-domain.co.il>`. יש להשתמש רק בכתובת שאומתה אצל ספק הדואר.
 
-6. לפרוס את כללי האבטחה ואת פונקציית השליחה:
+7. לפרוס את כללי האבטחה ואת פונקציית השליחה:
 
 ```bash
 firebase deploy --only firestore:rules,functions:sendCrmEmail
 ```
 
-7. לאחר שהפריסה הסתיימה בהצלחה, לפתוח תיק לקוח עם כתובת מייל תקינה ולשלוח תחילה הודעת בדיקה לכתובת שבשליטתכם.
+8. לאחר שהפריסה הסתיימה בהצלחה, לפתוח תיק לקוח עם כתובת מייל תקינה ולשלוח תחילה הודעת בדיקה לכתובת שבשליטתכם.
 
 ## אבטחה והתנהגות
 
