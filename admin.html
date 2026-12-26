@@ -622,13 +622,13 @@
       const textHtml = (value) => escapeHTML(value).replace(/\n/g,'<br>');
       const greeting = paragraphs.length ? paragraphs.shift() : '';
       const greetingHtml = greeting
-        ? '<tr><td align="right" dir="rtl" style="padding:0 42px 18px 42px;text-align:right;direction:rtl;">' +
-          '<div style="font-family:Arial, sans-serif;font-size:19px;line-height:1.6;font-weight:700;color:#1B3B5F;">' + textHtml(greeting) + '</div>' +
+        ? '<tr><td align="right" dir="rtl" style="padding:0 30px 20px 30px;text-align:right;direction:rtl;">' +
+          '<div style="font-family:Arial,sans-serif;font-size:19px;line-height:1.7;font-weight:700;color:#1B3B5F;">' + textHtml(greeting) + '</div>' +
           '</td></tr>'
         : '';
       const contentHtml = paragraphs.map((paragraph) =>
-        '<tr><td align="right" dir="rtl" style="padding:0 42px 17px 42px;text-align:right;direction:rtl;">' +
-        '<div style="font-family:Arial, sans-serif;font-size:16px;line-height:1.9;font-weight:400;color:#35495E;text-align:right;direction:rtl;">' +
+        '<tr><td align="right" dir="rtl" style="padding:0 30px 18px 30px;text-align:right;direction:rtl;">' +
+        '<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.95;font-weight:400;color:#35495E;text-align:right;direction:rtl;">' +
         textHtml(paragraph) + '</div></td></tr>'
       ).join('');
 
@@ -636,17 +636,29 @@
       const signatureHtml = signatureLines.map((line, index) => {
         const safe = textHtml(line);
         if (/053[-\s]?415[-\s]?4758/.test(line)) {
-          return '<div style="margin-top:5px;font-family:Arial,sans-serif;font-size:14px;line-height:1.7;color:#1B3B5F;direction:rtl;">' +
+          return '<div style="margin-top:5px;font-family:Arial,sans-serif;font-size:14px;line-height:1.8;color:#1B3B5F;direction:rtl;">' +
             '<a href="tel:0534154758" style="color:#1B3B5F;text-decoration:none;font-weight:700;">' + safe + '</a></div>';
         }
         if (/צוות יצחק וולף/.test(line) || /יצחק וולף/.test(line)) {
-          return '<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#1B3B5F;font-weight:700;">' + safe + '</div>';
+          return '<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.7;color:#1B3B5F;font-weight:700;">' + safe + '</div>';
         }
         if (index === 0 && /(בברכה|בכבוד רב|תודה)/.test(line)) {
-          return '<div style="font-family:Arial,sans-serif;font-size:13px;line-height:1.6;color:#7A8B99;margin-bottom:3px;">' + safe + '</div>';
+          return '<div style="font-family:Arial,sans-serif;font-size:13px;line-height:1.7;color:#7A8B99;margin-bottom:3px;">' + safe + '</div>';
         }
-        return '<div style="font-family:Arial,sans-serif;font-size:13px;line-height:1.6;color:#64778A;">' + safe + '</div>';
+        return '<div style="font-family:Arial,sans-serif;font-size:13px;line-height:1.7;color:#64778A;">' + safe + '</div>';
       }).join('');
+
+      // קו תהליך אנכי קבוע: עמודה צרה בצד ימין שנמתחת לכל גובה גוף המייל,
+      // מהברכה ועד החתימה, באמצעות טבלת HTML תואמת לתוכנות דואר.
+      const messageContent =
+        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" dir="rtl" style="width:100%;border-collapse:collapse;">' +
+        greetingHtml +
+        contentHtml +
+        '<tr><td align="right" dir="rtl" style="padding:12px 30px 30px 30px;text-align:right;direction:rtl;">' +
+        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" dir="rtl" style="width:100%;background:#F7F9FB;border-collapse:collapse;">' +
+        '<tr><td align="right" dir="rtl" style="padding:16px 18px 16px 16px;text-align:right;direction:rtl;">' +
+        signatureHtml +
+        '</td></tr></table></td></tr></table>';
 
       return '<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"></head>' +
         '<body dir="rtl" style="margin:0;padding:0;background:#F1F4F7;">' +
@@ -659,14 +671,14 @@
         '<img src="' + logoDataUrl + '" width="270" height="79" alt="יצחק וולף – ייעוץ וניהול משכנתאות" style="display:block;width:270px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;">' +
         '</td></tr>' +
         '<tr><td style="padding:0 38px;"><div style="height:1px;background:#E8EDF2;line-height:1px;font-size:1px;">&nbsp;</div></td></tr>' +
-        '<tr><td height="25" style="height:25px;font-size:1px;line-height:1px;">&nbsp;</td></tr>' +
-        greetingHtml +
-        contentHtml +
-        '<tr><td align="right" dir="rtl" style="padding:12px 42px 32px 42px;text-align:right;direction:rtl;">' +
-        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" dir="rtl" style="width:100%;background:#F7F9FB;border-right:3px solid #C59B27;border-collapse:collapse;">' +
-        '<tr><td align="right" dir="rtl" style="padding:17px 20px 17px 18px;text-align:right;direction:rtl;">' +
-        signatureHtml +
-        '</td></tr></table></td></tr>' +
+        '<tr><td height="24" style="height:24px;font-size:1px;line-height:1px;">&nbsp;</td></tr>' +
+        '<tr><td align="right" dir="rtl" style="padding:0 28px 0 38px;text-align:right;direction:rtl;">' +
+        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" dir="rtl" style="width:100%;border-collapse:collapse;">' +
+        '<tr>' +
+        '<td width="5" bgcolor="#C59B27" valign="top" style="width:5px;min-width:5px;background:#C59B27;font-size:1px;line-height:1px;">&nbsp;</td>' +
+        '<td valign="top" style="padding:0 0 0 0;">' + messageContent + '</td>' +
+        '</tr></table></td></tr>' +
+        '<tr><td height="18" style="height:18px;font-size:1px;line-height:1px;">&nbsp;</td></tr>' +
         '<tr><td style="padding:0 38px;"><div style="height:1px;background:#E8EDF2;line-height:1px;font-size:1px;">&nbsp;</div></td></tr>' +
         '<tr><td align="right" dir="rtl" style="padding:16px 38px 19px 38px;background:#FAFBFC;text-align:right;direction:rtl;">' +
         '<div style="font-family:Arial,sans-serif;font-size:12px;line-height:1.7;color:#7A8B99;">יצחק וולף&nbsp;&nbsp;|&nbsp;&nbsp;ייעוץ וניהול משכנתאות</div>' +
