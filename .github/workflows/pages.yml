@@ -37,6 +37,7 @@ jobs:
           cp admin.html public/admin.html
           cp auth.js public/auth.js
           cp firebase-config.js public/firebase-config.js
+          cp email-logo.svg public/email-logo.svg
 
       - name: Upload website
         uses: actions/upload-pages-artifact@v3
