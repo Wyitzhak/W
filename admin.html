@@ -972,6 +972,7 @@
           return;
         }
         if (action === 'copy-mail') {
+          showToast('מכין את המייל להעתקה…');
           await copyMailField(id, control.dataset.part || 'body');
           return;
         }
@@ -1006,7 +1007,9 @@
           return;
         }
       } catch (error) {
-        showError('הפעולה לא הושלמה: ' + (error?.message || String(error)));
+        const message = 'הפעולה לא הושלמה: ' + (error?.message || String(error));
+        showError(message);
+        if (action === 'copy-mail') showToast(message);
       } finally {
         if (isButton && control.isConnected) {
           control.disabled = false;
