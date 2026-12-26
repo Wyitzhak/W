@@ -488,12 +488,19 @@
         '<label class="field-label">עדיפות<select id="leadPriority" class="control"><option value="normal" ' + (row.priority!=='high'?'selected':'') + '>רגילה</option><option value="high" ' + (row.priority==='high'?'selected':'') + '>גבוהה</option></select></label>' +
         '</div><button class="btn btn-primary btn-small" data-action="save-followup" data-id="' + escapeHTML(row.id) + '" style="margin-top:12px">שמירת התקדמות ומשימת מעקב</button>' +
         '<p class="footnote">כל עדכון נשמר בתיק ומתועד בהיסטוריית הפעולות. תיקים שמועד המעקב שלהם עבר מסומנים ברשימת המעקב.</p></div>' +
-        '<div class="detail-section"><h3>שליחת מייל ללקוח</h3>' +
+        '<div class="detail-section"><h3>הכנת מייל ללקוח</h3>' +
+        '<div class="footnote" style="margin-bottom:10px">נמען: <strong>' + escapeHTML(normalized(row).email || 'לא הוזנה כתובת דוא"ל') + '</strong></div>' +
         '<label class="field-label">תבנית הודעה<select id="emailTemplate" class="control"><option value="thanks">תודה על הפנייה</option><option value="docs">בקשת מסמכים</option><option value="update">עדכון התקדמות</option><option value="custom">ניסוח חופשי</option></select></label>' +
         '<label class="field-label">נושא המייל<input id="emailSubject" class="control" value="' + escapeHTML(template.subject) + '"></label>' +
         '<label class="field-label">תוכן המייל<textarea id="emailBody" class="control mail-body">' + escapeHTML(template.body) + '</textarea></label>' +
-        '<button class="btn btn-gold" data-action="send-email" data-id="' + escapeHTML(row.id) + '">✉ שליחת מייל מתוך המערכת</button>' +
-        '<p class="footnote">לאחר הפעלה חד־פעמית של שירות הדואר, המייל יישלח דרך שרת מאובטח והמערכת תציג אם השליחה הצליחה או נכשלה. <a href="https://github.com/Wyitzhak/W/blob/main/CRM_SETUP.md" target="_blank" rel="noopener">מדריך הפעלת השליחה</a>.</p></div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">' +
+        '<button class="btn btn-primary btn-small" data-action="copy-mail" data-part="recipient" data-id="' + escapeHTML(row.id) + '">העתקת כתובת</button>' +
+        '<button class="btn btn-primary btn-small" data-action="copy-mail" data-part="subject" data-id="' + escapeHTML(row.id) + '">העתקת נושא</button>' +
+        '<button class="btn btn-primary btn-small" data-action="copy-mail" data-part="body" data-id="' + escapeHTML(row.id) + '">העתקת תוכן</button>' +
+        '</div>' +
+        '<button class="btn btn-gold" data-action="open-mail-draft" data-id="' + escapeHTML(row.id) + '" style="margin-top:10px">✉ פתיחת טיוטה בתוכנת הדואר</button>' +
+        '<button class="btn btn-primary btn-small" data-action="mark-mail-sent" data-id="' + escapeHTML(row.id) + '" style="margin-top:8px">סימון: המייל נשלח ידנית</button>' +
+        '<p class="footnote">המערכת מכינה את המייל בחינם ואינה שולחת אותו בעצמה. אפשר להעתיק כל שדה בנפרד או לפתוח טיוטה בתוכנת הדואר. לאחר שליחה בפועל, לחצו על „סימון: המייל נשלח ידנית” כדי לתעד זאת בתיק.</p></div>' +
         '<div class="detail-section"><h3>היסטוריית מיילים</h3><div id="emailHistory" class="email-history">' + emailHTML + '</div></div>' +
         '<div class="detail-section"><h3>תיעוד שיחה או פעולה</h3><textarea id="activityNote" class="control" placeholder="סכמו שיחה, מייל, מסמך שהתקבל או פעולה שהצוות ביצע..."></textarea><button class="btn btn-primary btn-small" data-action="add-note" data-id="' + escapeHTML(row.id) + '" style="margin-top:9px">שמירת תיעוד בתיק</button></div>' +
         '<div class="detail-section"><h3>היסטוריית טיפול</h3><div id="activityHistory" class="timeline">' + activityHTML + '</div></div>';
@@ -546,6 +553,64 @@
       });
       await batch.commit();
       showToast('ההתקדמות ומשימת המעקב נשמרו.');
+    }
+    async function copyMailField(id, part) {
+      const lead = leadRows.find((x) => x.id === id);
+      if (!lead) throw new Error('תיק הלקוח לא נמצא.');
+      const recipient = normalized(lead).email.trim();
+      const subject = $('emailSubject').value.trim();
+      const body = $('emailBody').value.trim();
+      const values = { recipient, subject, body };
+      const value = values[part];
+      if (part === 'recipient' && !recipient) throw new Error('לא הוזנה כתובת דוא"ל ללקוח.');
+      if ((part === 'subject' && !subject) || (part === 'body' && !body)) throw new Error('השדה ריק. מלאו אותו לפני ההעתקה.');
+      if (!value) throw new Error('אין תוכן להעתקה.');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(value);
+      } else {
+        const helper = document.createElement('textarea');
+        helper.value = value;
+        helper.setAttribute('readonly', '');
+        helper.style.position = 'fixed';
+        helper.style.opacity = '0';
+        document.body.appendChild(helper);
+        helper.select();
+        const copied = document.execCommand('copy');
+        helper.remove();
+        if (!copied) throw new Error('הדפדפן לא אפשר העתקה אוטומטית. סמנו את הטקסט והעתיקו ידנית.');
+      }
+      const labels = {recipient:'כתובת הדוא"ל',subject:'נושא המייל',body:'תוכן המייל'};
+      showToast(labels[part] + ' הועתקו ללוח.');
+    }
+    function openMailDraftFromEditor(id) {
+      const lead = leadRows.find((x) => x.id === id);
+      if (!lead) throw new Error('תיק הלקוח לא נמצא.');
+      const recipient = normalized(lead).email.trim();
+      const subject = $('emailSubject').value.trim();
+      const body = $('emailBody').value.trim();
+      if (!recipient) throw new Error('לא הוזנה כתובת דוא"ל ללקוח.');
+      if (!subject || !body) throw new Error('יש למלא נושא ותוכן למייל.');
+      const url = 'mailto:' + encodeURIComponent(recipient) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+      const link = document.createElement('a');
+      link.href = url;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      addActivity(id, 'נפתחה טיוטת מייל ללקוח', 'email_draft', 'נמען: ' + recipient + '\\nנושא: ' + subject + '\\nהטיוטה נפתחה בתוכנת הדואר; יש לוודא שלוחצים על שליחה.')
+        .catch((err) => showError('הטיוטה נפתחה, אך לא הצלחנו לתעד את הפעולה: ' + err.message));
+      showToast('נפתחה טיוטת מייל. המייל עדיין לא נשלח.');
+    }
+    async function markManualEmailSent(id) {
+      const lead = leadRows.find((x) => x.id === id);
+      if (!lead) throw new Error('תיק הלקוח לא נמצא.');
+      const recipient = normalized(lead).email.trim();
+      const subject = $('emailSubject').value.trim();
+      if (!recipient) throw new Error('לא הוזנה כתובת דוא"ל ללקוח.');
+      if (!subject) throw new Error('יש למלא נושא למייל.');
+      if (!confirm('האם שלחתם בפועל את המייל אל ' + recipient + '?')) return;
+      await addActivity(id, 'מייל נשלח ידנית ללקוח', 'email_sent_manual', 'נמען: ' + recipient + '\\nנושא: ' + subject + '\\nהצוות אישר שהמייל נשלח מחוץ למערכת.');
+      showToast('נרשם בתיק שהמייל נשלח ידנית.');
     }
     async function sendLeadEmail(id) {
       const lead = leadRows.find((x)=>x.id===id);
@@ -790,9 +855,16 @@
           await saveLeadFollowup(id);
           return;
         }
-        if (action === 'send-email') {
-          showToast('מעביר את המייל לשליחה…');
-          await sendLeadEmail(id);
+        if (action === 'copy-mail') {
+          await copyMailField(id, control.dataset.part || 'body');
+          return;
+        }
+        if (action === 'open-mail-draft') {
+          openMailDraftFromEditor(id);
+          return;
+        }
+        if (action === 'mark-mail-sent') {
+          await markManualEmailSent(id);
           return;
         }
         if (action === 'add-note') {
