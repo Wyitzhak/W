@@ -297,7 +297,7 @@
       done: 'הושלם', closed: 'נסגר / לא רלוונטי'
     };
     const statusClass = {new:'b-new',contacted:'b-check',waiting_docs:'b-doc',docs_received:'b-done',review:'b-check',offer:'b-doc',waiting_client:'b-check',bank_process:'b-doc',done:'b-done',closed:'b-muted'};
-    let auth, db, firestore, functionsSDK, functionsInstance, currentUser = null;
+    let auth, db, firestore, currentUser = null;
     let inboxRows = [], leadRows = [], teamRows = [], emailRows = [];
     let activeTab = 'inbox', selectedType = '', selectedId = '';
     let activityUnsub = null, emailUnsub = null, dataUnsubs = [], activityRows = [], toastTimer = null, whatsappEnabled = false;
@@ -452,13 +452,26 @@
     }
     function renderEmailHistory(lead) {
       const d = normalized(lead);
-      if (!emailRows.length) return '<p class="activity-text">עדיין לא נשלחו מיילים מתוך המערכת.</p>';
-      return emailRows.slice().sort((a,b) => (asDate(b.createdAt)?.getTime()||0)-(asDate(a.createdAt)?.getTime()||0)).map((mail) => {
-        const state = mail.status === 'sent' ? 'נשלח בהצלחה' : mail.status === 'failed' ? 'השליחה נכשלה' : 'בתהליך שליחה';
+      const items = [];
+      emailRows.forEach((mail) => {
+        const state = mail.status === 'sent' ? 'נשלח דרך המערכת' : mail.status === 'failed' ? 'השליחה נכשלה' : 'בתהליך שליחה';
         const cls = mail.status === 'sent' ? 'b-done' : mail.status === 'failed' ? 'b-muted' : 'b-check';
-        return '<div class="email-row"><div><strong>' + escapeHTML(mail.subject || 'ללא נושא') + '</strong><div class="activity-meta">' + escapeHTML(mail.to || d.email) + ' · ' + escapeHTML(dateText(mail.sentAt || mail.createdAt)) + '</div>' +
-          (mail.error ? '<div class="activity-text">' + escapeHTML(mail.error) + '</div>' : '') + '</div><span class="badge ' + cls + '">' + state + '</span></div>';
-      }).join('');
+        items.push({
+          time: asDate(mail.sentAt || mail.createdAt)?.getTime() || 0,
+          html: '<div class="email-row"><div><strong>' + escapeHTML(mail.subject || 'ללא נושא') + '</strong><div class="activity-meta">' + escapeHTML(mail.to || d.email) + ' · ' + escapeHTML(dateText(mail.sentAt || mail.createdAt)) + '</div>' +
+            (mail.error ? '<div class="activity-text">' + escapeHTML(mail.error) + '</div>' : '') + '</div><span class="badge ' + cls + '">' + state + '</span></div>'
+        });
+      });
+      activityRows.filter((item) => item.type === 'email_sent_manual' || item.type === 'email_draft').forEach((item) => {
+        const sent = item.type === 'email_sent_manual';
+        items.push({
+          time: asDate(item.createdAt)?.getTime() || 0,
+          html: '<div class="email-row"><div><strong>' + escapeHTML(item.message || (sent ? 'מייל נשלח ידנית' : 'טיוטת מייל נפתחה')) + '</strong><div class="activity-meta">' + escapeHTML(d.email) + ' · ' + escapeHTML(dateText(item.createdAt)) + '</div>' +
+            (item.note ? '<div class="activity-text">' + escapeHTML(item.note) + '</div>' : '') + '</div><span class="badge ' + (sent ? 'b-done' : 'b-check') + '">' + (sent ? 'נשלח ידנית' : 'טיוטה בלבד') + '</span></div>'
+        });
+      });
+      if (!items.length) return '<p class="activity-text">עדיין לא תועדו מיילים. לאחר שליחה ידנית, סמנו זאת כדי לשמור את הפעולה בתיק.</p>';
+      return items.sort((a,b) => b.time-a.time).map((item) => item.html).join('');
     }
     function renderLeadDetail() {
       const row = getSelectedLead();
@@ -612,32 +625,6 @@
       await addActivity(id, 'מייל נשלח ידנית ללקוח', 'email_sent_manual', 'נמען: ' + recipient + '\\nנושא: ' + subject + '\\nהצוות אישר שהמייל נשלח מחוץ למערכת.');
       showToast('נרשם בתיק שהמייל נשלח ידנית.');
     }
-    async function sendLeadEmail(id) {
-      const lead = leadRows.find((x)=>x.id===id);
-      if (!lead) throw new Error('תיק הלקוח לא נמצא.');
-      const recipient = normalized(lead).email.trim();
-      const subject = $('emailSubject').value.trim();
-      const body = $('emailBody').value.trim();
-      if (!recipient) throw new Error('לא הוזנה כתובת דוא״ל ללקוח.');
-      if (!subject || !body) throw new Error('יש למלא נושא ותוכן למייל.');
-      if (!functionsSDK || !functionsInstance) throw new Error('שירות שליחת המייל עדיין לא הופעל.');
-      const requestId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'mail-' + Date.now() + '-' + Math.random().toString(36).slice(2);
-      const send = functionsSDK.httpsCallable(functionsInstance,'sendCrmEmail');
-      let result;
-      try {
-        result = await send({leadId:id,subject,body,requestId});
-      } catch (error) {
-        const code = String(error?.code || '');
-        if (code.includes('not-found')) throw new Error('שירות שליחת המייל עדיין לא נפרס ב-Firebase. יש להשלים את ההפעלה החד־פעמית לפי מדריך ההפעלה.');
-        if (code.includes('permission-denied')) throw new Error('לחשבון המחובר אין הרשאה לשלוח מיילים ממערכת הניהול.');
-        if (code.includes('failed-precondition')) throw new Error('לא ניתן לשלוח: בדקו את כתובת הדוא״ל השמורה בתיק הלקוח.');
-        throw new Error(error?.message || 'השליחה נכשלה. בדקו את החיבור ואת הגדרות שרת הדואר.');
-      }
-      if (result.data?.status !== 'sent') throw new Error('בקשת השליחה עדיין בטיפול. בדקו את היסטוריית המיילים לפני ניסיון נוסף.');
-      showToast(result.data?.trackingWarning
-        ? 'המייל נשלח ל-' + recipient + ', אך יש בעיה בעדכון יומן המערכת: ' + result.data.trackingWarning
-        : 'המייל נשלח בהצלחה ל-' + recipient + '.');
-    }
     function toIntlPhone(phone) {
       let digits = String(phone || '').replace(/\D/g,'');
       if (digits.startsWith('0')) digits = '972' + digits.slice(1);
@@ -661,6 +648,9 @@
         activityRows = snap.docs.map((d) => ({id:d.id,...d.data()}));
         const history = $('activityHistory');
         if (selectedType === 'lead' && selectedId === id && history) history.innerHTML = renderActivityHistory();
+        const mailHistory = $('emailHistory');
+        const selectedLead = getSelectedLead();
+        if (selectedType === 'lead' && selectedId === id && mailHistory && selectedLead) mailHistory.innerHTML = renderEmailHistory(selectedLead);
       },(e) => showError('לא ניתן לטעון את היסטוריית הפעולות: ' + e.message));
       const mailQuery = firestore.collection(db,'crm_leads',id,'email_messages');
       emailUnsub = firestore.onSnapshot(mailQuery,(snap) => {
@@ -1003,15 +993,13 @@
         },(e)=>showError('לא ניתן לטעון את רשימת הצוות: '+e.message)));
       }
     }
-    const [{initializeApp}, A, F, Functions] = await Promise.all([
+    const [{initializeApp}, A, F] = await Promise.all([
       import(CDN+'firebase-app.js'),import(CDN+'firebase-auth.js'),
-      import(CDN+'firebase-firestore.js'),import(CDN+'firebase-functions.js')
+      import(CDN+'firebase-firestore.js')
     ]);
     firestore=F;
-    functionsSDK=Functions;
     const appInstance=initializeApp(config);
     auth=A.getAuth(appInstance);db=F.getFirestore(appInstance);
-    functionsInstance=Functions.getFunctions(appInstance,'europe-west1');
     A.onAuthStateChanged(auth,(user)=>{
       if(!user){
         clearSubscriptions();
