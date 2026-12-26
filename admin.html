@@ -603,9 +603,9 @@
     });
 
     function buildBrandedEmailHtml(body, logoDataUrl) {
-      const paragraphs = body.split(/\\n\\s*\\n/).map((paragraph) =>
+      const paragraphs = body.split(/\n\s*\n/).map((paragraph) =>
         '<p style="margin:0 0 17px 0;font-family:Arial,' + "'Noto Sans Hebrew'" + ',sans-serif;font-size:16px;line-height:1.9;color:#26394C;white-space:normal;">' +
-        escapeHTML(paragraph).replace(/\\r?\\n/g,'<br>') + '</p>'
+        escapeHTML(paragraph).replace(/\r?\n/g,'<br>') + '</p>'
       ).join('');
       return '<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"></head>' +
         '<body dir="rtl" style="margin:0;padding:0;background:#F6F1E9;">' +
