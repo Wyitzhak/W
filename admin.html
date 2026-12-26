@@ -509,11 +509,11 @@
         '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">' +
         '<button class="btn btn-primary btn-small" data-action="copy-mail" data-part="recipient" data-id="' + escapeHTML(row.id) + '">העתקת כתובת</button>' +
         '<button class="btn btn-primary btn-small" data-action="copy-mail" data-part="subject" data-id="' + escapeHTML(row.id) + '">העתקת נושא</button>' +
-        '<button class="btn btn-primary btn-small" data-action="copy-mail" data-part="body" data-id="' + escapeHTML(row.id) + '">העתקת תוכן</button>' +
+        '<button class="btn btn-primary btn-small" data-action="copy-mail" data-part="body" data-id="' + escapeHTML(row.id) + '">העתקת מייל מעוצב + לוגו</button>' +
         '</div>' +
         '<button class="btn btn-gold" data-action="open-mail-draft" data-id="' + escapeHTML(row.id) + '" style="margin-top:10px">✉ פתיחת טיוטה בתוכנת הדואר</button>' +
         '<button class="btn btn-primary btn-small" data-action="mark-mail-sent" data-id="' + escapeHTML(row.id) + '" style="margin-top:8px">סימון: המייל נשלח ידנית</button>' +
-        '<p class="footnote">המערכת מכינה את המייל בחינם ואינה שולחת אותו בעצמה. אפשר להעתיק כל שדה בנפרד או לפתוח טיוטה בתוכנת הדואר. לאחר שליחה בפועל, לחצו על „סימון: המייל נשלח ידנית” כדי לתעד זאת בתיק.</p></div>' +
+        '<p class="footnote">כדי לשמור על העיצוב והלוגו: העתיקו את המייל המעוצב, פתחו הודעה חדשה ב-Gmail או Outlook והדביקו בגוף ההודעה. את הכתובת והנושא מעתיקים בנפרד. פתיחת טיוטה היא אפשרות טקסט פשוטה. לאחר שליחה בפועל, סמנו זאת כדי לתעד בתיק.</p></div>' +
         '<div class="detail-section"><h3>היסטוריית מיילים</h3><div id="emailHistory" class="email-history">' + emailHTML + '</div></div>' +
         '<div class="detail-section"><h3>תיעוד שיחה או פעולה</h3><textarea id="activityNote" class="control" placeholder="סכמו שיחה, מייל, מסמך שהתקבל או פעולה שהצוות ביצע..."></textarea><button class="btn btn-primary btn-small" data-action="add-note" data-id="' + escapeHTML(row.id) + '" style="margin-top:9px">שמירת תיעוד בתיק</button></div>' +
         '<div class="detail-section"><h3>היסטוריית טיפול</h3><div id="activityHistory" class="timeline">' + activityHTML + '</div></div>';
@@ -567,6 +567,63 @@
       await batch.commit();
       showToast('ההתקדמות ומשימת המעקב נשמרו.');
     }
+    async function loadEmailLogoForClipboard() {
+      const response = await fetch(new URL('email-logo.svg', window.location.href), {cache:'force-cache'});
+      if (!response.ok) throw new Error('קובץ הלוגו לא נטען.');
+      const svgText = await response.text();
+      const svgBlob = new Blob([svgText], {type:'image/svg+xml;charset=utf-8'});
+      const objectUrl = URL.createObjectURL(svgBlob);
+      try {
+        const img = new Image();
+        img.src = objectUrl;
+        if (img.decode) await img.decode();
+        else await new Promise((resolve,reject) => {
+          img.onload = resolve;
+          img.onerror = () => reject(new Error('לא ניתן להציג את הלוגו.'));
+        });
+        const canvas = document.createElement('canvas');
+        canvas.width = 1308;
+        canvas.height = 384;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('לא ניתן להכין את תמונת הלוגו.');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve,'image/png'));
+        if (!blob) throw new Error('לא ניתן ליצור תמונת PNG של הלוגו.');
+        return {blob, dataUrl:canvas.toDataURL('image/png')};
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
+
+    let emailLogoPromise = loadEmailLogoForClipboard().catch((error) => {
+      console.warn('Email logo preload failed:', error);
+      return null;
+    });
+
+    function buildBrandedEmailHtml(body, logoDataUrl) {
+      const paragraphs = body.split(/\\n\\s*\\n/).map((paragraph) =>
+        '<p style="margin:0 0 17px 0;font-family:Arial,' + "'Noto Sans Hebrew'" + ',sans-serif;font-size:16px;line-height:1.9;color:#26394C;white-space:normal;">' +
+        escapeHTML(paragraph).replace(/\\r?\\n/g,'<br>') + '</p>'
+      ).join('');
+      return '<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"></head>' +
+        '<body dir="rtl" style="margin:0;padding:0;background:#F6F1E9;">' +
+        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" dir="rtl" style="background:#F6F1E9;border-collapse:collapse;">' +
+        '<tr><td align="center" style="padding:28px 12px;">' +
+        '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="620" dir="rtl" style="width:100%;max-width:620px;background:#FFFFFF;border:1px solid #E8E1D5;border-top:4px solid #C59B27;border-collapse:separate;border-spacing:0;">' +
+        '<tr><td align="center" style="padding:25px 28px 18px 28px;background:#FFFFFF;">' +
+        '<img src="' + logoDataUrl + '" width="327" height="96" alt="יצחק וולף – ייעוץ וניהול משכנתאות" style="display:block;width:327px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;">' +
+        '</td></tr>' +
+        '<tr><td style="padding:0 34px;"><div style="height:1px;background:#E8E1D5;line-height:1px;font-size:1px;">&nbsp;</div></td></tr>' +
+        '<tr><td align="right" dir="rtl" style="padding:29px 38px 30px 38px;text-align:right;direction:rtl;">' +
+        '<div style="font-family:Arial,' + "'Noto Sans Hebrew'" + ',sans-serif;font-size:16px;line-height:1.9;color:#26394C;text-align:right;direction:rtl;">' + paragraphs + '</div>' +
+        '</td></tr>' +
+        '<tr><td style="padding:0 34px;"><div style="height:3px;background:#C59B27;line-height:3px;font-size:1px;">&nbsp;</div></td></tr>' +
+        '<tr><td align="center" style="padding:14px 20px 18px 20px;font-family:Arial,sans-serif;font-size:12px;line-height:1.6;color:#7A8B99;">ייעוץ וניהול משכנתאות</td></tr>' +
+        '</table></td></tr></table></body></html>';
+    }
+
     async function copyMailField(id, part) {
       const lead = leadRows.find((x) => x.id === id);
       if (!lead) throw new Error('תיק הלקוח לא נמצא.');
@@ -578,6 +635,23 @@
       if (part === 'recipient' && !recipient) throw new Error('לא הוזנה כתובת דוא"ל ללקוח.');
       if ((part === 'subject' && !subject) || (part === 'body' && !body)) throw new Error('השדה ריק. מלאו אותו לפני ההעתקה.');
       if (!value) throw new Error('אין תוכן להעתקה.');
+      if (part === 'body') {
+        const logo = await emailLogoPromise;
+        if (!logo) throw new Error('לא הצלחתי לטעון את הלוגו המקורי. רעננו את הדף ונסו שוב.');
+        if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+          throw new Error('הדפדפן אינו תומך בהעתקה מעוצבת. מומלץ להשתמש ב-Chrome או Edge.');
+        }
+        const html = buildBrandedEmailHtml(body, logo.dataUrl);
+        const plainText = body;
+        const item = new ClipboardItem({
+          'text/html': new Blob([html], {type:'text/html'}),
+          'text/plain': new Blob([plainText], {type:'text/plain'}),
+          'image/png': logo.blob
+        });
+        await navigator.clipboard.write([item]);
+        showToast('המייל המעוצב עם הלוגו הועתק. הדביקו אותו בגוף ההודעה.');
+        return;
+      }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(value);
       } else {
@@ -592,7 +666,7 @@
         helper.remove();
         if (!copied) throw new Error('הדפדפן לא אפשר העתקה אוטומטית. סמנו את הטקסט והעתיקו ידנית.');
       }
-      const labels = {recipient:'כתובת הדוא"ל',subject:'נושא המייל',body:'תוכן המייל'};
+      const labels = {recipient:'כתובת הדוא"ל',subject:'נושא המייל'};
       showToast(labels[part] + ' הועתקו ללוח.');
     }
     function openMailDraftFromEditor(id) {
