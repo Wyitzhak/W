@@ -597,7 +597,15 @@
       }
     }
 
-    let emailLogoPromise = loadEmailLogoForClipboard().catch((error) => {
+    // טוענים את הלוגו מראש ושומרים תוצאה זמינה, כדי שפעולת ההעתקה
+    // תופעל ישירות מתוך לחיצת המשתמש ולא תאבד הרשאת Clipboard בגלל await.
+    let emailLogo = null;
+    let emailLogoError = null;
+    const emailLogoPromise = loadEmailLogoForClipboard().then((logo) => {
+      emailLogo = logo;
+      return logo;
+    }).catch((error) => {
+      emailLogoError = error;
       console.warn('Email logo preload failed:', error);
       return null;
     });
@@ -624,7 +632,7 @@
         '</table></td></tr></table></body></html>';
     }
 
-    async function copyMailField(id, part) {
+    function copyMailField(id, part) {
       const lead = leadRows.find((x) => x.id === id);
       if (!lead) throw new Error('תיק הלקוח לא נמצא.');
       const recipient = normalized(lead).email.trim();
@@ -635,39 +643,83 @@
       if (part === 'recipient' && !recipient) throw new Error('לא הוזנה כתובת דוא"ל ללקוח.');
       if ((part === 'subject' && !subject) || (part === 'body' && !body)) throw new Error('השדה ריק. מלאו אותו לפני ההעתקה.');
       if (!value) throw new Error('אין תוכן להעתקה.');
+
       if (part === 'body') {
-        const logo = await emailLogoPromise;
-        if (!logo) throw new Error('לא הצלחתי לטעון את הלוגו המקורי. רעננו את הדף ונסו שוב.');
-        if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
-          throw new Error('הדפדפן אינו תומך בהעתקה מעוצבת. מומלץ להשתמש ב-Chrome או Edge.');
+        if (!emailLogo) {
+          throw new Error(emailLogoError
+            ? 'טעינת הלוגו נכשלה. רעננו את הדף ונסו שוב. ' + emailLogoError.message
+            : 'הלוגו עדיין נטען. המתינו רגע ולחצו שוב.');
         }
-        const html = buildBrandedEmailHtml(body, logo.dataUrl);
+        const html = buildBrandedEmailHtml(body, emailLogo.dataUrl);
         const plainText = body;
-        const item = new ClipboardItem({
-          'text/html': new Blob([html], {type:'text/html'}),
-          'text/plain': new Blob([plainText], {type:'text/plain'}),
-          'image/png': logo.blob
-        });
-        await navigator.clipboard.write([item]);
-        showToast('המייל המעוצב עם הלוגו הועתק. הדביקו אותו בגוף ההודעה.');
+
+        // חשוב: מפעילים clipboard.write לפני כל await, בזמן שלחיצת המשתמש
+        // עדיין נחשבת gesture פעילה. אין לצרף image/png כפורמט שלישי;
+        // תמונת הלוגו כבר משובצת בתוך HTML.
+        if (navigator.clipboard?.write && typeof ClipboardItem !== 'undefined') {
+          const item = new ClipboardItem({
+            'text/html': new Blob([html], {type:'text/html'}),
+            'text/plain': new Blob([plainText], {type:'text/plain'})
+          });
+          return navigator.clipboard.write([item]).then(() => {
+            showToast('המייל המעוצב עם הלוגו הועתק. הדביקו בגוף הודעה חדשה.');
+          }).catch((error) => {
+            console.warn('Rich clipboard write failed; trying HTML selection fallback:', error);
+            const copied = copyRichHtmlFallback(html);
+            if (!copied) throw new Error('הדפדפן חסם העתקה מעוצבת. נסו לפתוח את האתר ב-Chrome, לרענן ולאשר הרשאת לוח כתיבה.');
+            showToast('המייל המעוצב עם הלוגו הועתק. הדביקו בגוף ההודעה.');
+          });
+        }
+
+        const copied = copyRichHtmlFallback(html);
+        if (!copied) throw new Error('הדפדפן אינו מאפשר העתקה מעוצבת. מומלץ לפתוח את האתר ב-Chrome או Edge.');
+        showToast('המייל המעוצב עם הלוגו הועתק. הדביקו בגוף ההודעה.');
         return;
       }
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(value);
-      } else {
-        const helper = document.createElement('textarea');
-        helper.value = value;
-        helper.setAttribute('readonly', '');
-        helper.style.position = 'fixed';
-        helper.style.opacity = '0';
-        document.body.appendChild(helper);
-        helper.select();
-        const copied = document.execCommand('copy');
-        helper.remove();
-        if (!copied) throw new Error('הדפדפן לא אפשר העתקה אוטומטית. סמנו את הטקסט והעתיקו ידנית.');
+
+      if (navigator.clipboard?.writeText) {
+        return navigator.clipboard.writeText(value).then(() => {
+          const labels = {recipient:'כתובת הדוא"ל',subject:'נושא המייל'};
+          showToast(labels[part] + ' הועתקו ללוח.');
+        });
       }
+      const helper = document.createElement('textarea');
+      helper.value = value;
+      helper.setAttribute('readonly', '');
+      helper.style.position = 'fixed';
+      helper.style.opacity = '0';
+      document.body.appendChild(helper);
+      helper.select();
+      const copied = document.execCommand('copy');
+      helper.remove();
+      if (!copied) throw new Error('הדפדפן לא אפשר העתקה אוטומטית. סמנו את הטקסט והעתיקו ידנית.');
       const labels = {recipient:'כתובת הדוא"ל',subject:'נושא המייל'};
       showToast(labels[part] + ' הועתקו ללוח.');
+    }
+
+    function copyRichHtmlFallback(html) {
+      const helper = document.createElement('div');
+      helper.contentEditable = 'true';
+      helper.setAttribute('aria-hidden','true');
+      helper.style.position = 'fixed';
+      helper.style.left = '-10000px';
+      helper.style.top = '0';
+      helper.style.width = '700px';
+      helper.style.background = '#ffffff';
+      helper.innerHTML = html;
+      document.body.appendChild(helper);
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(helper);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      let copied = false;
+      try { copied = document.execCommand('copy'); }
+      finally {
+        selection.removeAllRanges();
+        helper.remove();
+      }
+      return copied;
     }
     function openMailDraftFromEditor(id) {
       const lead = leadRows.find((x) => x.id === id);
