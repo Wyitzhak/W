@@ -46,7 +46,8 @@ ok(crm.includes("site_settings','public_content")&&crm.includes("saveSiteContent
 ok(auth.includes("site_settings', 'public_content")&&auth.includes("applyPublicContent")&&site.includes('id="siteAnnouncement"'),'Public website listens for managed content and displays announcement banners');
 ok(site.includes('id="siteHeroLine1"')&&site.includes('id="siteHeroLine2"')&&site.includes('id="siteHeroButtonText"'),'Hero copy can be updated without changing layout or branding');
 ok(rules.includes("settingId == 'contact_channels' || settingId == 'public_content'")&&rules.includes('allow create, update, delete: if manager()'),'Public content is readable by visitors but writable only by super-admins');
-\nconsole.log('PROJECT AUDIT');
+
+console.log('PROJECT AUDIT');
 console.log('PASS ('+passed.length+')');
 for(const x of passed)console.log('  ✓ '+x);
 if(failures.length){console.error('FAIL ('+failures.length+')');for(const x of failures)console.error('  ✗ '+x);process.exitCode=1;}
