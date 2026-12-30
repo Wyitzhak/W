@@ -41,7 +41,12 @@ ok(crm.includes("whatsappEnabled")&&auth.includes("site_settings', 'contact_chan
 ok(rules.includes('match /leads/{id}')&&rules.includes('match /crm_leads/{leadId}')&&rules.includes('function admin()')&&rules.includes(".get('role', 'staff') != 'viewer'"),'Firestore rules include website inquiries, CRM access and role-aware writes');
 ok(config.includes('projectId: "yitzhak-wolf---mortgages"'),'Firebase client config points to the mortgage project');
 ok(site.includes('id="contactForm"')&&auth.includes("collection(db, 'leads')"),'Public contact form continues to save inquiries');
-console.log('PROJECT AUDIT');
+ok(admin.includes('id="siteAnnouncementTitle"')&&admin.includes('id="siteAnnouncementText"')&&admin.includes('id="sitePreview"'),'Website content editor includes announcement fields and preview');
+ok(crm.includes("site_settings','public_content")&&crm.includes("saveSiteContent")&&crm.includes("paintSitePreview"),'Admin editor saves public content to Firebase and previews it before publish');
+ok(auth.includes("site_settings', 'public_content")&&auth.includes("applyPublicContent")&&site.includes('id="siteAnnouncement"'),'Public website listens for managed content and displays announcement banners');
+ok(site.includes('id="siteHeroLine1"')&&site.includes('id="siteHeroLine2"')&&site.includes('id="siteHeroButtonText"'),'Hero copy can be updated without changing layout or branding');
+ok(rules.includes("settingId == 'contact_channels' || settingId == 'public_content'")&&rules.includes('allow create, update, delete: if manager()'),'Public content is readable by visitors but writable only by super-admins');
+\nconsole.log('PROJECT AUDIT');
 console.log('PASS ('+passed.length+')');
 for(const x of passed)console.log('  ✓ '+x);
 if(failures.length){console.error('FAIL ('+failures.length+')');for(const x of failures)console.error('  ✗ '+x);process.exitCode=1;}
