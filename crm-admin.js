@@ -6,7 +6,7 @@ const [{initializeApp}, A, F] = await Promise.all([
 ]);
 const app = initializeApp(config), auth = A.getAuth(app), db = F.getFirestore(app);
 const $ = id => document.getElementById(id);
-const state = {user:null,admin:false,manager:false,teamAdmin:false,canEdit:false,role:'',inbox:[],leads:[],team:[],view:'dashboard',quickFilter:'',selected:null,selectedType:null,prefs:{},unsubs:[],toastTimer:null,whatsapp:false,siteContent:null};
+const state = {user:null,admin:false,manager:false,teamAdmin:false,canEdit:false,role:'',inbox:[],leads:[],team:[],view:'dashboard',quickFilter:'',selected:null,selectedType:null,prefs:{},unsubs:[],toastTimer:null,whatsapp:false,siteContent:null,siteContentPublished:false};
 const statuses = {new:'חדש',contacted:'נוצר קשר',waiting_docs:'ממתין למסמכים',docs_received:'מסמכים התקבלו',review:'בדיקת תיק',offer:'הצעה נשלחה',waiting_client:'ממתין להחלטת לקוח',bank_process:'בתהליך מול הבנק',done:'הושלם',closed:'נסגר / לא רלוונטי'};
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const manager = email => MANAGERS.some(x=>x.toLowerCase()===(email||'').toLowerCase());
@@ -188,7 +188,7 @@ function paintSiteSetting(){
  $('siteHeroLine1').value=p.heroLine1;
  $('siteHeroLine2').value=p.heroLine2;
  $('siteHeroButtonText').value=p.heroButtonText;
- $('siteContentStatus').textContent=state.siteContent?'התוכן האחרון נטען מ־Firebase':'טרם פורסם תוכן מותאם';
+ $('siteContentStatus').textContent=state.siteContentPublished?'התוכן שפורסם נטען מ־Firebase':'אין עדיין תוכן מותאם — מוצגים ניסוחי ברירת המחדל';
  paintSitePreview();
 }
 async function saveSiteContent(){
@@ -204,7 +204,7 @@ async function saveSiteContent(){
  try{
   const payload={...data,updatedAt:stamp(),updatedBy:state.user.email};
   await F.setDoc(ref('site_settings','public_content'),payload,{merge:true});
-  state.siteContent=data;
+  state.siteContent=data;state.siteContentPublished=true;
   $('siteContentStatus').textContent='פורסם ונשמר בהצלחה';
   toast('תוכן האתר פורסם. האתר הציבורי יתעדכן אוטומטית.');
   paintSiteSetting();
@@ -292,7 +292,7 @@ async function loadData(){
  state.unsubs.push(F.onSnapshot(ref('user_settings',user.uid),s=>{state.prefs=s.exists()?s.data():defaultPrefs();applyPrefs();if(state.view==='personal')loadPrefsToForm();},e=>fail('לא ניתן לטעון העדפות. יש לפרסם את כללי user_settings ב-Firebase.',e)));
  if(state.teamAdmin)state.unsubs.push(F.onSnapshot(F.collection(db,'admins'),s=>{state.team=s.docs.map(d=>({id:d.id,...d.data()}));renderTeam();fillFilters();},e=>fail('לא ניתן לטעון את הצוות.',e)));
  state.unsubs.push(F.onSnapshot(ref('site_settings','contact_channels'),s=>{state.whatsapp=s.exists()&&s.data().whatsappEnabled===true;paintSiteSetting();},e=>fail('לא ניתן לקרוא הגדרות אתר.',e)));
- state.unsubs.push(F.onSnapshot(ref('site_settings','public_content'),s=>{state.siteContent=s.exists()?s.data():defaultSiteContent();if(state.view==='site')paintSiteSetting();},e=>fail('לא ניתן לקרוא את תוכן האתר הציבורי. בדקו שכללי Firebase כוללים קריאת public_content.',e)));
+ state.unsubs.push(F.onSnapshot(ref('site_settings','public_content'),s=>{state.siteContentPublished=s.exists();state.siteContent=s.exists()?s.data():defaultSiteContent();if(state.view==='site')paintSiteSetting();},e=>fail('לא ניתן לקרוא את תוכן האתר הציבורי. בדקו שכללי Firebase כוללים קריאת public_content.',e)));
  const p=state.prefs?.home||'dashboard';setView(p);
 }
 function refresh(){renderMetrics();fillFilters();if(state.view==='dashboard')renderDashboard();if(['inbox','leads'].includes(state.view))renderList();if(state.view==='tasks')renderTasks();if(state.view==='archive')renderArchive();if(state.view==='trash')renderTrash();}
