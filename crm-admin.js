@@ -111,10 +111,11 @@ async function renderDetail(type,id){
 function toInput(v){const d=date(v);if(!d)return '';const z=new Date(d.getTime()-d.getTimezoneOffset()*60000);return z.toISOString().slice(0,10);}
 function renderDashboard(){
  renderMetrics();
- const tasks=state.leads.filter(x=>!x.archivedAt&&!x.deletedAt&&openStatus(x)&&x.followUpAt).sort((a,b)=>(date(a.followUpAt)?.getTime()||Infinity)-(date(b.followUpAt)?.getTime()||Infinity)).slice(0,6);
+ const prefs={...defaultPrefs(),...state.prefs};
+ const tasks=state.leads.filter(x=>!x.archivedAt&&!x.deletedAt&&openStatus(x)&&x.followUpAt&&(prefs.notifyToday||!today(x))&&(prefs.notifyOverdue||!overdue(x))).sort((a,b)=>(date(a.followUpAt)?.getTime()||Infinity)-(date(b.followUpAt)?.getTime()||Infinity)).slice(0,6);
  $('dashTasks').innerHTML=tasks.length?tasks.map(x=>'<div class="event"><strong>'+esc(norm(x).name)+'</strong><small>'+esc(dayText(x.followUpAt))+' · '+esc(x.nextAction||'מעקב לקוח')+'</small></div>').join(''):'<p class="meta">אין כרגע משימות מתוזמנות.</p>';
  const inbox=state.inbox.filter(x=>!x.savedLeadId&&!x.archivedAt&&!x.deletedAt).slice(0,6);
- $('dashInbox').innerHTML=inbox.length?inbox.map(x=>'<div class="event"><strong>'+esc(norm(x).name)+'</strong><small>'+esc(dateText(x.createdAt))+' · '+esc(norm(x).topic)+'</small><button class="btn line small" data-open="inbox" data-id="'+esc(x.id)+'">פתיחת פנייה</button></div>').join(''):'<p class="meta">אין פניות חדשות.</p>';
+ $('dashInbox').innerHTML=!prefs.notifyNew?'<p class="meta">הצגת הפניות החדשות כבויה בהעדפות האישיות.</p>':inbox.length?inbox.map(x=>'<div class="event"><strong>'+esc(norm(x).name)+'</strong><small>'+esc(dateText(x.createdAt))+' · '+esc(norm(x).topic)+'</small><button class="btn line small" data-open="inbox" data-id="'+esc(x.id)+'">פתיחת פנייה</button></div>').join(''):'<p class="meta">אין פניות חדשות.</p>';
 }
 function renderTasks(){
  const owner=$('taskOwner').value,rows=state.leads.filter(x=>!x.archivedAt&&!x.deletedAt&&openStatus(x)&&(!owner||x.assignedTo===owner)&&(state.quickFilter==='overdue'?overdue(x):state.quickFilter==='today'?today(x):true)).sort((a,b)=>(date(a.followUpAt)?.getTime()||Infinity)-(date(b.followUpAt)?.getTime()||Infinity));
