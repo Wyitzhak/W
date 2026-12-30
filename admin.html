@@ -1165,8 +1165,16 @@
       dataUnsubs.push(firestore.onSnapshot(firestore.query(firestore.collection(db,'leads'),firestore.orderBy('createdAt','desc')),(snap)=>{
         inboxRows=snap.docs.map(d=>({id:d.id,...d.data()}));renderAll();
       },(e)=>showError('לא ניתן לטעון את תיבת הפניות. בדקו שפרסמתם את כללי האבטחה המעודכנים. '+e.message)));
-      dataUnsubs.push(firestore.onSnapshot(firestore.query(firestore.collection(db,'crm_leads'),firestore.orderBy('updatedAt','desc')),(snap)=>{
-        leadRows=snap.docs.map(d=>({id:d.id,...d.data()}));renderAll();
+      dataUnsubs.push(firestore.onSnapshot(firestore.collection(db,'crm_leads'),(snap)=>{
+        // Load all CRM documents, including older records that may not yet have updatedAt.
+        // Sort locally by updatedAt and fall back to createdAt so legacy records are not hidden.
+        leadRows=snap.docs.map(d=>({id:d.id,...d.data()}));
+        const timestamp = (value) => {
+          const date = asDate(value);
+          return date && !isNaN(date.getTime()) ? date.getTime() : 0;
+        };
+        leadRows.sort((a,b)=>timestamp(b.updatedAt || b.createdAt)-timestamp(a.updatedAt || a.createdAt));
+        renderAll();
       },(e)=>showError('לא ניתן לטעון את רשימת הלידים. בדקו הרשאות וכללי אבטחה. '+e.message)));
       if(canManage(user.email)){
         dataUnsubs.push(firestore.onSnapshot(firestore.collection(db,'admins'),(snap)=>{
