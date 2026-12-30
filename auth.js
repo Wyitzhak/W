@@ -43,7 +43,7 @@ async function start() {
         element.getAttribute('aria-label') || '',
         element.getAttribute('title') || ''
       ].join(' ').toLowerCase();
-      if (href.includes('wa.me') || href.includes('whatsapp.com') || /וואטסאפ|whatsapp/.test(label)) {
+      if (/wa\\.me|wa\\.link|whatsapp\\.com|whatsapp:/.test(href) || /וואטסאפ|whatsapp/.test(label)) {
         element.setAttribute('data-whatsapp-cta', 'true');
       }
     });
@@ -57,7 +57,15 @@ async function start() {
   // Default is OFF until Firebase confirms an explicit ON value.
   setWhatsAppEnabled(false);
   const whatsappObserver = new MutationObserver(markWhatsAppControls);
-  whatsappObserver.observe(document.body, { childList: true, subtree: true });
+  // Detect WhatsApp controls added later or changed in place by dynamic page scripts.
+  // data-whatsapp-cta is intentionally excluded from the attribute filter to avoid loops.
+  whatsappObserver.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['href', 'aria-label', 'title'],
+    characterData: true
+  });
   F.onSnapshot(F.doc(db, 'site_settings', 'contact_channels'), (snapshot) => {
     const enabled = snapshot.exists() && snapshot.data().whatsappEnabled === true;
     setWhatsAppEnabled(enabled);
@@ -76,7 +84,7 @@ async function start() {
     const overlay = document.createElement('div');
     overlay.dir = 'rtl';
     overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#1A314A;display:flex;align-items:center;justify-content:center;padding:1.5rem;font-family:Heebo,sans-serif';
-    overlay.innerHTML = '<div style="background:#FAF8F5;color:#1B3B5F;border-radius:24px;padding:2.5rem 1.5rem;max-width:22rem;width:100%;text-align:center"><h2 style="font-size:1.7rem;font-weight:800;margin:0 0 .5rem">ברוכים הבאים</h2><p style="margin:0 0 1.75rem">יצחק וולף – ייעוץ וניהול משכנתאות</p><button data-google style="width:100%;padding:.85rem;border-radius:999px;background:#1B3B5F;color:#fff;font-weight:700">כניסה עם גוגל</button><button data-guest style="width:100%;padding:.85rem;margin-top:.75rem;font-weight:700;text-decoration:underline">המשך כאורח</button></div>';
+    overlay.innerHTML = '<div style="background:#FAF8F5;color:#1B3B5F;border-radius:24px;padding:2.5rem 1.5rem;max-width:22rem;width:100%;text-align:center"><h2 style="font-size:1.7rem;font-weight:800;margin:0 0 .5rem">ברוכים הבאים</h2><p style="margin:0 0 .75rem">יצחק וולף – ייעוץ וניהול משכנתאות</p><p style="font-size:.9rem;line-height:1.6;margin:0 0 1.5rem">אפשר לעיין באתר ללא התחברות. לשליחת פנייה דרך הטופס נדרשת כניסה עם חשבון Google.</p><button data-google style="width:100%;padding:.85rem;border-radius:999px;background:#1B3B5F;color:#fff;font-weight:700">כניסה עם גוגל</button><button data-guest style="width:100%;padding:.85rem;margin-top:.75rem;font-weight:700;text-decoration:underline">המשך לעיון באתר</button></div>';
     document.body.appendChild(overlay);
 
     const close = () => {
@@ -122,11 +130,12 @@ async function start() {
     }
 
     try {
-      if (!auth.currentUser) {
+      let user = auth.currentUser;
+      if (!user) {
         showFeedback('כדי לשלוח פנייה יש להתחבר באמצעות חשבון Google.');
-        await login();
+        const credential = await login();
+        user = credential?.user || auth.currentUser;
       }
-      const user = auth.currentUser;
       if (!user) throw new Error('Google sign-in did not complete.');
 
       const details = [
