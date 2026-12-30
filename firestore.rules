@@ -98,6 +98,54 @@ service cloud.firestore {
       allow create, update, delete: if manager();
     }
 
+    // מודעות קופצות: תוכן המודעות ציבורי לקריאה, אך רק מנהלי-העל יכולים לנהל אותו.
+    // התמונות נשמרות כ־PNG מקודד במסמך, בגודל מוגבל כדי להישאר בתחום מגבלת Firestore.
+    match /site_popups/{popupId} {
+      allow read: if true;
+      allow create, update: if manager()
+        && request.resource.data.keys().hasAll([
+          'name', 'enabled', 'pages', 'delaySeconds', 'title', 'body',
+          'imageDataUrl', 'background', 'elements', 'buttonText',
+          'linkType', 'linkTarget', 'frequency', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'name', 'enabled', 'pages', 'delaySeconds', 'title', 'body',
+          'imageDataUrl', 'background', 'elements', 'buttonText',
+          'linkType', 'linkTarget', 'frequency', 'createdAt', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 70
+        && request.resource.data.enabled is bool
+        && request.resource.data.pages is list
+        && request.resource.data.pages.size() > 0
+        && request.resource.data.pages.size() <= 5
+        && request.resource.data.delaySeconds is int
+        && request.resource.data.delaySeconds >= 0
+        && request.resource.data.delaySeconds <= 60
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 90
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 420
+        && request.resource.data.imageDataUrl is string
+        && request.resource.data.imageDataUrl.size() > 22
+        && request.resource.data.imageDataUrl.size() <= 900000
+        && request.resource.data.imageDataUrl.matches('data:image/png;base64,[A-Za-z0-9+/=]+')
+        && request.resource.data.background in ['navy', 'cream', 'gold', 'blue', 'pearl', 'sand']
+        && request.resource.data.elements is list
+        && request.resource.data.elements.size() <= 5
+        && request.resource.data.buttonText is string
+        && request.resource.data.buttonText.size() <= 36
+        && request.resource.data.linkType in ['internal', 'external', 'none']
+        && request.resource.data.linkTarget is string
+        && request.resource.data.linkTarget.size() <= 400
+        && request.resource.data.frequency == 'session'
+        && request.resource.data.updatedBy == request.auth.token.email;
+      allow delete: if manager();
+    }
+
     // העדפות אישיות: כל משתמש מחובר רשאי לקרוא ולעדכן רק את המסמך שלו.
     match /user_settings/{uid} {
       allow read, create, update, delete: if signed() && request.auth.uid == uid;
