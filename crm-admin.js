@@ -6,7 +6,7 @@ const [{initializeApp}, A, F] = await Promise.all([
 ]);
 const app = initializeApp(config), auth = A.getAuth(app), db = F.getFirestore(app);
 const $ = id => document.getElementById(id);
-const state = {user:null,admin:false,manager:false,teamAdmin:false,canEdit:false,role:'',inbox:[],leads:[],team:[],view:'dashboard',quickFilter:'',selected:null,selectedType:null,prefs:{},unsubs:[],toastTimer:null,whatsapp:false};
+const state = {user:null,admin:false,manager:false,teamAdmin:false,canEdit:false,role:'',inbox:[],leads:[],team:[],view:'dashboard',quickFilter:'',selected:null,selectedType:null,prefs:{},unsubs:[],toastTimer:null,whatsapp:false,siteContent:null};
 const statuses = {new:'חדש',contacted:'נוצר קשר',waiting_docs:'ממתין למסמכים',docs_received:'מסמכים התקבלו',review:'בדיקת תיק',offer:'הצעה נשלחה',waiting_client:'ממתין להחלטת לקוח',bank_process:'בתהליך מול הבנק',done:'הושלם',closed:'נסגר / לא רלוונטי'};
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const manager = email => MANAGERS.some(x=>x.toLowerCase()===(email||'').toLowerCase());
@@ -147,7 +147,69 @@ function applyPrefs(){
  document.body.classList.toggle('large-text',state.prefs.text==='large');
  document.body.classList.toggle('high-contrast',state.prefs.contrast==='high');
 }
-function paintSiteSetting(){ $('siteWhatsapp').checked=state.whatsapp;$('siteStatus').textContent=state.whatsapp?'פעיל — כפתורי WhatsApp מוצגים באתר':'כבוי — כפתורי WhatsApp מוסתרים';}
+function defaultSiteContent(){
+ return {announcementEnabled:false,announcementTitle:'',announcementText:'',announcementButtonText:'',announcementButtonUrl:'',heroLine1:'משכנתא זה תהליך,',heroLine2:'לא פעולה.',heroButtonText:'הכירו את משכנתא 360'};
+}
+function currentSiteContent(){
+ return {
+  announcementEnabled:$('siteAnnouncementEnabled').checked,
+  announcementTitle:$('siteAnnouncementTitle').value.trim(),
+  announcementText:$('siteAnnouncementText').value.trim(),
+  announcementButtonText:$('siteAnnouncementButtonText').value.trim(),
+  announcementButtonUrl:$('siteAnnouncementButtonUrl').value.trim(),
+  heroLine1:$('siteHeroLine1').value.trim(),
+  heroLine2:$('siteHeroLine2').value.trim(),
+  heroButtonText:$('siteHeroButtonText').value.trim()
+ };
+}
+function validPublicLink(value){
+ return !value || /^https:\/\//i.test(value) || /^tel:\+?[0-9().\-\s]+$/i.test(value) || /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(value);
+}
+function paintSitePreview(){
+ const p=currentSiteContent();
+ $('sitePreviewAnnouncement').classList.toggle('hidden',!p.announcementEnabled);
+ $('sitePreviewTitle').textContent=p.announcementTitle||'כותרת המודעה תופיע כאן';
+ $('sitePreviewText').textContent=p.announcementText||'תוכן ההודעה יוצג כאן לאחר שתקלידו אותו.';
+ $('sitePreviewButton').textContent=p.announcementButtonText;
+ $('sitePreviewButton').classList.toggle('hidden',!p.announcementButtonText);
+ $('sitePreviewLine1').textContent=p.heroLine1||'שורת הכותרת הראשונה';
+ $('sitePreviewLine2').textContent=p.heroLine2||'השורה המודגשת';
+ $('sitePreviewHeroButton').textContent=p.heroButtonText||'כיתוב הכפתור';
+}
+function paintSiteSetting(){
+ $('siteWhatsapp').checked=state.whatsapp;
+ $('siteStatus').textContent=state.whatsapp?'פעיל — כפתורי WhatsApp מוצגים באתר':'כבוי — כפתורי WhatsApp מוסתרים';
+ const p={...defaultSiteContent(),...(state.siteContent||{})};
+ $('siteAnnouncementEnabled').checked=!!p.announcementEnabled;
+ $('siteAnnouncementTitle').value=p.announcementTitle||'';
+ $('siteAnnouncementText').value=p.announcementText||'';
+ $('siteAnnouncementButtonText').value=p.announcementButtonText||'';
+ $('siteAnnouncementButtonUrl').value=p.announcementButtonUrl||'';
+ $('siteHeroLine1').value=p.heroLine1;
+ $('siteHeroLine2').value=p.heroLine2;
+ $('siteHeroButtonText').value=p.heroButtonText;
+ $('siteContentStatus').textContent=state.siteContent?'התוכן האחרון נטען מ־Firebase':'טרם פורסם תוכן מותאם';
+ paintSitePreview();
+}
+async function saveSiteContent(){
+ if(!state.manager)throw new Error('רק מנהלי־העל יכולים לפרסם תוכן באתר.');
+ const data=currentSiteContent();
+ if(data.announcementEnabled&&(!data.announcementTitle||!data.announcementText))throw new Error('כדי להציג מודעה יש למלא כותרת ותוכן.');
+ if(data.announcementButtonText&&!data.announcementButtonUrl)throw new Error('הזנתם כיתוב לכפתור. יש להוסיף גם קישור.');
+ if(data.announcementButtonUrl&&!data.announcementButtonText)throw new Error('הזנתם קישור. יש להוסיף גם כיתוב לכפתור.');
+ if(!validPublicLink(data.announcementButtonUrl))throw new Error('הקישור אינו תקין. מותר להשתמש ב־https, בטלפון או בדוא״ל בלבד.');
+ if(data.announcementTitle.length>90||data.announcementText.length>280||data.announcementButtonText.length>36||data.announcementButtonUrl.length>300)throw new Error('אחד משדות המודעה ארוך מהמותר.');
+ if(data.heroLine1.length>70||data.heroLine2.length>70||data.heroButtonText.length>45)throw new Error('אחד מניסוחי אזור הפתיחה ארוך מהמותר.');
+ const button=$('saveSiteContent');button.disabled=true;button.textContent='שומר ומפרסם…';
+ try{
+  const payload={...data,updatedAt:stamp(),updatedBy:state.user.email};
+  await F.setDoc(ref('site_settings','public_content'),payload,{merge:true});
+  state.siteContent=data;
+  $('siteContentStatus').textContent='פורסם ונשמר בהצלחה';
+  toast('תוכן האתר פורסם. האתר הציבורי יתעדכן אוטומטית.');
+  paintSiteSetting();
+ }finally{button.disabled=false;button.textContent='שמירת ופרסום שינויים';}
+}
 async function addActivity(id,message,type='note',note=''){
  const batch=F.writeBatch(db),leadRef=ref('crm_leads',id),activityRef=F.doc(F.collection(db,'crm_leads',id,'activities'));
  batch.set(activityRef,{message,type,note,actorEmail:state.user.email,createdAt:stamp()});
@@ -230,6 +292,7 @@ async function loadData(){
  state.unsubs.push(F.onSnapshot(ref('user_settings',user.uid),s=>{state.prefs=s.exists()?s.data():defaultPrefs();applyPrefs();if(state.view==='personal')loadPrefsToForm();},e=>fail('לא ניתן לטעון העדפות. יש לפרסם את כללי user_settings ב-Firebase.',e)));
  if(state.teamAdmin)state.unsubs.push(F.onSnapshot(F.collection(db,'admins'),s=>{state.team=s.docs.map(d=>({id:d.id,...d.data()}));renderTeam();fillFilters();},e=>fail('לא ניתן לטעון את הצוות.',e)));
  state.unsubs.push(F.onSnapshot(ref('site_settings','contact_channels'),s=>{state.whatsapp=s.exists()&&s.data().whatsappEnabled===true;paintSiteSetting();},e=>fail('לא ניתן לקרוא הגדרות אתר.',e)));
+ state.unsubs.push(F.onSnapshot(ref('site_settings','public_content'),s=>{state.siteContent=s.exists()?s.data():defaultSiteContent();if(state.view==='site')paintSiteSetting();},e=>fail('לא ניתן לקרוא את תוכן האתר הציבורי. בדקו שכללי Firebase כוללים קריאת public_content.',e)));
  const p=state.prefs?.home||'dashboard';setView(p);
 }
 function refresh(){renderMetrics();fillFilters();if(state.view==='dashboard')renderDashboard();if(['inbox','leads'].includes(state.view))renderList();if(state.view==='tasks')renderTasks();if(state.view==='archive')renderArchive();if(state.view==='trash')renderTrash();}
@@ -254,6 +317,11 @@ document.addEventListener('click',async e=>{
 });
 $('savePrefs').addEventListener('click',savePrefs);
 $('resetPrefs').addEventListener('click',()=>{if(!confirm('לאפס את ההעדפות האישיות לברירת המחדל?'))return;state.prefs=defaultPrefs();loadPrefsToForm();applyPrefs();F.setDoc(ref('user_settings',state.user.uid),state.prefs,{merge:true}).then(()=>toast('ההעדפות אופסו ונשמרו.')).catch(e=>fail('לא ניתן לאפס העדפות.',e));});
+['siteAnnouncementEnabled','siteAnnouncementTitle','siteAnnouncementText','siteAnnouncementButtonText','siteAnnouncementButtonUrl','siteHeroLine1','siteHeroLine2','siteHeroButtonText'].forEach(id=>$(id).addEventListener('input',paintSitePreview));
+$('saveSiteContent').addEventListener('click',async()=>{
+ try{await saveSiteContent();}
+ catch(e){fail('לא ניתן לפרסם את תוכן האתר.',e);}
+});
 $('siteWhatsapp').addEventListener('change',async e=>{
  if(!state.manager){e.target.checked=state.whatsapp;return;}
  const value=e.target.checked;e.target.disabled=true;
