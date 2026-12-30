@@ -81,6 +81,11 @@ service cloud.firestore {
       allow create, update, delete: if manager();
     }
 
+    // העדפות אישיות: כל משתמש מחובר רשאי לקרוא ולעדכן רק את המסמך שלו.
+    match /user_settings/{uid} {
+      allow read, create, update, delete: if signed() && request.auth.uid == uid;
+    }
+
     // רק מנהלי-העל הקבועים יכולים להוסיף או להסיר מנהלים.
     match /admins/{email} {
       allow read, write: if manager();
