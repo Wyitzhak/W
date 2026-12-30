@@ -445,7 +445,10 @@
         '</div>';
     }
     function renderActivityHistory() {
-      return activityRows.length ? activityRows.map((a) =>
+      const rows = [...activityRows].sort((a,b) =>
+        (asDate(b.createdAt)?.getTime() || 0) - (asDate(a.createdAt)?.getTime() || 0)
+      );
+      return rows.length ? rows.map((a) =>
         '<div class="activity"><div class="activity-title">' + escapeHTML(a.message || a.type || 'פעולה') + '</div><div class="activity-meta">' + escapeHTML(dateText(a.createdAt)) + ' · ' + escapeHTML(a.actorEmail || '') + '</div>' +
         (a.note ? '<div class="activity-text">' + escapeHTML(a.note) + '</div>' : '') + '</div>'
       ).join('') : '<p class="activity-text">עדיין אין תיעוד. אחרי כל שיחה או פעולה מומלץ להוסיף כאן סיכום קצר.</p>';
@@ -824,7 +827,7 @@
     }
     function selectLead(id) {
       selectedType = 'lead'; selectedId = id; stopActivities(); stopEmailMessages(); activityRows = []; renderAll();
-      const q = firestore.query(firestore.collection(db,'crm_leads',id,'activities'),firestore.orderBy('createdAt','desc'));
+      const q = firestore.collection(db,'crm_leads',id,'activities');
       activityUnsub = firestore.onSnapshot(q,(snap) => {
         activityRows = snap.docs.map((d) => ({id:d.id,...d.data()}));
         const history = $('activityHistory');
@@ -1089,7 +1092,10 @@
           batch.set(activityRef,{message:'סטטוס עודכן: '+(statuses[oldStatus]||oldStatus)+' ← '+statuses[newStatus],type:'status',note:'',actorEmail:currentUser.email,createdAt:firestore.serverTimestamp()});
           await batch.commit();
           showToast('סטטוס הטיפול עודכן.');
-        }catch(err){showError('לא ניתן לעדכן סטטוס: '+err.message);}
+        }catch(err){
+          e.target.value=oldStatus;
+          showError('לא ניתן לעדכן סטטוס: '+err.message);
+        }
       }
     });
     $('searchInput').addEventListener('input',renderList);
