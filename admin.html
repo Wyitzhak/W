@@ -480,7 +480,7 @@
       const status = row.status || 'new';
       const activityHTML = renderActivityHistory();
       const emailHTML = renderEmailHistory(row);
-      const assignees = [...new Set([...MANAGERS,...teamRows.map((x)=>x.id)])].filter(Boolean);
+      const assignees = [...new Set([...MANAGERS,...teamRows.map((x)=>x.id),currentUser?.email || ''])].filter(Boolean);
       const assigneeOptions = '<option value="">לא הוקצה</option>' + assignees.map((email) => '<option value="' + escapeHTML(email) + '" ' + (row.assignedTo===email?'selected':'') + '>' + escapeHTML(email) + '</option>').join('');
       const template = composeTemplate(row,'thanks');
       const bankLine = d.bank && d.bank !== 'לא צוין' ? ' · ' + d.bank : '';
