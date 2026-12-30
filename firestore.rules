@@ -105,7 +105,9 @@ service cloud.firestore {
 
     // רק מנהלי-העל הקבועים יכולים להוסיף או להסיר מנהלים.
     match /admins/{email} {
-      allow get: if manager() || teamManager() || (signed() && request.auth.token.email == email);
+      // משתמש רשאי לקרוא את רשומת ההרשאה של עצמו לפני בדיקת תפקיד.
+      // הסדר חשוב: הוא מונע לולאת בדיקה דרך teamManager() באותה רשומה.
+      allow get: if manager() || (signed() && request.auth.token.email == email) || teamManager();
       allow list: if manager() || teamManager();
       allow create, update, delete: if manager() || teamManager();
     }
