@@ -101,7 +101,7 @@ service cloud.firestore {
     // מודעות קופצות: תוכן המודעות ציבורי לקריאה, אך רק מנהלי-העל יכולים לנהל אותו.
     // התמונות נשמרות כ־PNG מקודד במסמך, בגודל מוגבל כדי להישאר בתחום מגבלת Firestore.
     match /site_popups/{popupId} {
-      allow read: if true;
+      allow get, list: if manager() || resource.data.enabled == true;
       allow create, update: if manager()
         && request.resource.data.keys().hasAll([
           'name', 'enabled', 'pages', 'delaySeconds', 'title', 'body',
