@@ -140,8 +140,8 @@ ok(site.includes('copied = document.execCommand(\'copy\')') &&
 
 ok(admin.includes("currentUser?.email || ''"), 'Team users can assign a lead to themselves');
 ok(admin.includes("firestore.onSnapshot(firestore.collection(db,'crm_leads')") &&
-   admin.includes("updatedAt || b.createdAt") === false &&
-   admin.includes("b.updatedAt || b.createdAt"), 'CRM list includes legacy documents without updatedAt and sorts with createdAt fallback');
+   admin.includes("timestamp(b.updatedAt || b.createdAt)") &&
+   admin.includes("timestamp(a.updatedAt || a.createdAt)"), 'CRM list includes legacy documents without updatedAt and sorts with createdAt fallback');
 
 ok(admin.includes('const EMAIL_LOGO_SVG =') &&
    admin.includes('width="5" bgcolor="#C59B27"'), 'Email layout contains the embedded original logo and permanent right-side process rail');
