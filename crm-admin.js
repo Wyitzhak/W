@@ -6,7 +6,7 @@ const [{initializeApp}, A, F] = await Promise.all([
 ]);
 const app = initializeApp(config), auth = A.getAuth(app), db = F.getFirestore(app);
 const $ = id => document.getElementById(id);
-const state = {user:null,admin:false,manager:false,canEdit:false,role:'',inbox:[],leads:[],team:[],view:'dashboard',selected:null,selectedType:null,prefs:{},unsubs:[],toastTimer:null,whatsapp:false};
+const state = {user:null,admin:false,manager:false,canEdit:false,role:'',inbox:[],leads:[],team:[],view:'dashboard',quickFilter:'',selected:null,selectedType:null,prefs:{},unsubs:[],toastTimer:null,whatsapp:false};
 const statuses = {new:'חדש',contacted:'נוצר קשר',waiting_docs:'ממתין למסמכים',docs_received:'מסמכים התקבלו',review:'בדיקת תיק',offer:'הצעה נשלחה',waiting_client:'ממתין להחלטת לקוח',bank_process:'בתהליך מול הבנק',done:'הושלם',closed:'נסגר / לא רלוונטי'};
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const manager = email => MANAGERS.some(x=>x.toLowerCase()===(email||'').toLowerCase());
@@ -45,6 +45,9 @@ function activeRows(){return state.view==='inbox'?state.inbox.filter(x=>!x.saved
 function filteredRows(){
  let rows=activeRows(),q=$('search').value.trim().toLowerCase(),s=$('filterStatus').value,o=$('filterOwner').value,p=$('filterPriority').value;
  if(state.view==='leads'){if(s)rows=rows.filter(x=>(x.status||'new')===s);if(o)rows=rows.filter(x=>(x.assignedTo||'')===o);if(p)rows=rows.filter(x=>(x.priority||'normal')===p);}
+ if(state.quickFilter==='unassigned')rows=rows.filter(x=>!x.assignedTo);
+ if(state.quickFilter==='overdue')rows=rows.filter(overdue);
+ if(state.quickFilter==='today')rows=rows.filter(today);
  if(state.view==='tasks'){rows=rows.filter(x=>openStatus(x)&&x.followUpAt);}
  return rows.filter(x=>{const d=norm(x);return !q||[d.name,d.phone,d.email,d.topic,d.bank,d.notes,d.details,x.nextAction,x.assignedTo].join(' ').toLowerCase().includes(q);});
 }
@@ -224,7 +227,7 @@ async function loadData(){
 function refresh(){renderMetrics();fillFilters();if(state.view==='dashboard')renderDashboard();if(['inbox','leads'].includes(state.view))renderList();if(state.view==='tasks')renderTasks();if(state.view==='archive')renderArchive();if(state.view==='trash')renderTrash();}
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.go)));
-document.querySelectorAll('[data-metric]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.metric;setView(v==='inbox'?'inbox':v==='leads'||v==='unassigned'?'leads':'tasks');if(v==='overdue'){$('search').value='';$('filterStatus').value='';}if(v==='unassigned')$('filterOwner').value='';renderList();}));
+document.querySelectorAll('[data-metric]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.metric;state.quickFilter=v==='today'||v==='overdue'||v==='unassigned'?v:'';setView(v==='inbox'?'inbox':v==='leads'||v==='unassigned'?'leads':'tasks');if(v==='unassigned')$('filterOwner').value='';if(['inbox','leads','unassigned'].includes(v))renderList();else renderTasks();}));
 $('search').addEventListener('input',renderList);['filterStatus','filterOwner','filterPriority'].forEach(id=>$(id).addEventListener('change',renderList));$('taskOwner').addEventListener('change',renderTasks);
 document.addEventListener('click',async e=>{
  const open=e.target.closest('[data-open]');if(open){const type=open.dataset.open,id=open.dataset.id;if(type==='inbox'||type==='lead'){if(type==='lead')setView('leads');else if(state.view!=='inbox')setView('inbox');await renderDetail(type,id);}return;}
