@@ -64,6 +64,7 @@ ok(site.includes('home360SlowGradientSweep')&&site.includes('animation:home360Sl
 ok(site.includes('rgba(255,255,255,.22)')&&site.includes('opacity:.52')&&site.includes('skewX(-19deg)'),'Homepage 360 gradient sheen remains low-contrast and narrow');
 ok(site.includes('#home360Button::after{animation:none;display:none}')&&site.includes('prefers-reduced-motion:reduce'),'Homepage 360 gradient sheen respects reduced-motion');
 ok(site.includes('id="heroYearCard"')&&site.includes('id="heroYearCopyWindow"')&&site.includes('id="heroYearCopyTrack"')&&site.includes('#heroYearCard{height:190px;min-height:190px')&&site.includes('height:204px;min-height:204px'),'Homepage year area has a fixed-height viewport for the five-year content track');
+ok(site.includes('id="heroYearCard" class="p-4 text-right hero-year-card"')&&!site.includes('id="heroYearCard" class="rounded-2xl hero-sub-box'),'Homepage year content has no surrounding card frame or filled panel');
 ok(site.includes('.hero-year-copy-track:before')&&site.includes('right:14px')&&site.includes('.hero-year-entry-marker'),'Homepage year line is on the right and moves with the content track');
 ok(site.includes('entry.append(marker, content)')&&site.includes('yearCopyTrack.appendChild(entry)')&&site.includes('point.dataset.year = String(index)'),'Each year dot is positioned inside the same scrolling entry as its year text');
 ok(!site.includes('class="hero-year-rail"')&&!site.includes('.hero-year-rail:before'),'No separate stationary year rail remains');
