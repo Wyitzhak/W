@@ -6,7 +6,7 @@ const [{initializeApp}, A, F] = await Promise.all([
 ]);
 const app = initializeApp(config), auth = A.getAuth(app), db = F.getFirestore(app);
 const $ = id => document.getElementById(id);
-const state = {user:null,admin:false,manager:false,inbox:[],leads:[],team:[],view:'dashboard',selected:null,selectedType:null,prefs:{},unsubs:[],toastTimer:null,whatsapp:false};
+const state = {user:null,admin:false,manager:false,canEdit:false,role:'',inbox:[],leads:[],team:[],view:'dashboard',selected:null,selectedType:null,prefs:{},unsubs:[],toastTimer:null,whatsapp:false};
 const statuses = {new:'חדש',contacted:'נוצר קשר',waiting_docs:'ממתין למסמכים',docs_received:'מסמכים התקבלו',review:'בדיקת תיק',offer:'הצעה נשלחה',waiting_client:'ממתין להחלטת לקוח',bank_process:'בתהליך מול הבנק',done:'הושלם',closed:'נסגר / לא רלוונטי'};
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const manager = email => MANAGERS.some(x=>x.toLowerCase()===(email||'').toLowerCase());
@@ -87,9 +87,9 @@ async function renderDetail(type,id){
  const ownerOptions='<option value="">לא הוקצה</option>'+owners.map(x=>'<option value="'+esc(x)+'" '+(row.assignedTo===x?'selected':'')+'>'+esc(x)+'</option>').join('');
  $('detail').innerHTML='<div class="detailtitle"><div><h2>'+esc(d.name)+'</h2><p>תיק לקוח · נוצר '+esc(dateText(row.createdAt))+'</p></div><span class="chip">'+esc(statuses[row.status||'new'])+'</span></div>'+
  '<div class="section"><h3>פרטי הלקוח</h3><div class="infogrid">'+info('טלפון',d.phone)+info('דוא״ל',d.email)+info('בנק',d.bank)+info('נושא',d.topic)+'</div><div class="actions" style="margin-top:12px"><a class="btn soft" href="tel:'+esc(d.phone.replace(/[^+0-9]/g,''))+'">התקשרות</a><button class="btn line" data-action="email" data-id="'+esc(id)+'">הכנת מייל ללקוח</button></div></div>'+
- '<div class="section"><h3>ניהול התיק</h3><div class="formgrid"><label class="field">סטטוס<select id="editStatus" class="control">'+Object.entries(statuses).map(([k,v])=>'<option value="'+k+'" '+((row.status||'new')===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="field">אחראי<select id="editOwner" class="control">'+ownerOptions+'</select></label><label class="field">עדיפות<select id="editPriority" class="control"><option value="normal" '+((row.priority||'normal')==='normal'?'selected':'')+'>רגילה</option><option value="high" '+(row.priority==='high'?'selected':'')+'>גבוהה</option><option value="low" '+(row.priority==='low'?'selected':'')+'>נמוכה</option></select></label><label class="field">תאריך מעקב<input id="editDate" type="date" class="control" value="'+esc(toInput(row.followUpAt))+'"></label><label class="field wide">הפעולה הבאה<input id="editNext" class="control" value="'+esc(row.nextAction||'')+'" placeholder="לדוגמה: להתקשר ולבקש דוח יתרות"></label><label class="field wide">סיכום שיחה / הערה<textarea id="editNote" class="control" placeholder="מה סוכם ומה השלב הבא?"></textarea></label></div><div class="actions" style="margin-top:12px"><button class="btn primary" data-action="save-lead-fields" data-id="'+esc(id)+'">שמירת שינויים</button><button class="btn soft" data-action="email-thanks" data-id="'+esc(id)+'">מייל תודה</button><button class="btn soft" data-action="email-balance" data-id="'+esc(id)+'">בקשת דוח יתרות</button></div></div>'+
+ '<div class="section"><h3>ניהול התיק</h3>'+(state.canEdit?'<div class="formgrid"><label class="field">סטטוס<select id="editStatus" class="control">'+Object.entries(statuses).map(([k,v])=>'<option value="'+k+'" '+((row.status||'new')===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="field">אחראי<select id="editOwner" class="control">'+ownerOptions+'</select></label><label class="field">עדיפות<select id="editPriority" class="control"><option value="normal" '+((row.priority||'normal')==='normal'?'selected':'')+'>רגילה</option><option value="high" '+(row.priority==='high'?'selected':'')+'>גבוהה</option><option value="low" '+(row.priority==='low'?'selected':'')+'>נמוכה</option></select></label><label class="field">תאריך מעקב<input id="editDate" type="date" class="control" value="'+esc(toInput(row.followUpAt))+'"></label><label class="field wide">הפעולה הבאה<input id="editNext" class="control" value="'+esc(row.nextAction||'')+'" placeholder="לדוגמה: להתקשר ולבקש דוח יתרות"></label><label class="field wide">סיכום שיחה / הערה<textarea id="editNote" class="control" placeholder="מה סוכם ומה השלב הבא?"></textarea></label></div><div class="actions" style="margin-top:12px"><button class="btn primary" data-action="save-lead-fields" data-id="'+esc(id)+'">שמירת שינויים</button><button class="btn soft" data-action="email-thanks" data-id="'+esc(id)+'">מייל תודה</button><button class="btn soft" data-action="email-balance" data-id="'+esc(id)+'">בקשת דוח יתרות</button></div></div>'+
  '<div class="section"><h3>היסטוריית טיפול</h3><div class="timeline">'+(acts.length?acts.map(a=>'<div class="event"><strong>'+esc(a.message||a.type||'פעילות')+'</strong><small>'+esc(a.actorEmail||'')+' · '+esc(dateText(a.createdAt))+'</small>'+(a.note?'<p>'+esc(a.note)+'</p>':'')+'</div>').join(''):'<p class="meta">עדיין לא תועדו פעולות בתיק.</p>')+'</div></div>'+
- '<div class="section"><h3>פעולות נוספות</h3><div class="actions"><button class="btn soft" data-action="archive" data-type="lead" data-id="'+esc(id)+'">העברה לארכיון</button><button class="btn danger" data-action="trash" data-type="lead" data-id="'+esc(id)+'">העברה לאשפה</button></div></div>';
+ '<div class="section"><h3>פעולות נוספות</h3><div class="actions">'+(state.canEdit?'<button class="btn soft" data-action="archive" data-type="lead" data-id="'+esc(id)+'">העברה לארכיון</button><button class="btn danger" data-action="trash" data-type="lead" data-id="'+esc(id)+'">העברה לאשפה</button>':'<span class="status">מצב צפייה בלבד</span>')+'</div></div>';
 }
 function toInput(v){const d=date(v);if(!d)return '';const z=new Date(d.getTime()-d.getTimezoneOffset()*60000);return z.toISOString().slice(0,10);}
 function renderDashboard(){
@@ -110,7 +110,7 @@ function renderArchive(){const rows=[...state.inbox.filter(x=>x.archivedAt&&!x.d
 function renderTrash(){const rows=[...state.inbox.filter(x=>x.deletedAt).map(x=>({...x,_collection:'leads'})),...state.leads.filter(x=>x.deletedAt).map(x=>({...x,_collection:'crm_leads'}))];$('trashList').innerHTML=rowsTable(rows,'trash');}
 function renderTeam(){
  const fixed=MANAGERS.map(e=>'<div class="setting"><span><strong dir="ltr">'+esc(e)+'</strong><small>מנהל־על קבוע</small></span><span class="chip green">מנהל־על</span></div>').join('');
- const added=state.team.filter(x=>!manager(x.id)).map(x=>'<div class="setting"><span><strong dir="ltr">'+esc(x.id)+'</strong><small>משתמש מורשה</small></span><button class="btn danger small" data-action="remove-team" data-email="'+esc(x.id)+'">הסרה</button></div>').join('');
+ const roleNames={viewer:'צופה',staff:'מטפל',manager:'מנהל צוות'};const added=state.team.filter(x=>!manager(x.id)).map(x=>'<div class="setting"><span><strong dir="ltr">'+esc(x.id)+'</strong><small>'+esc(roleNames[x.role||'staff']||'מטפל')+'</small></span><button class="btn danger small" data-action="remove-team" data-email="'+esc(x.id)+'">הסרה</button></div>').join('');
  $('teamList').innerHTML=fixed+added;
 }
 function defaultPrefs(){return {home:'dashboard',density:'comfortable',list:'cards',notifyNew:true,notifyToday:true,notifyOverdue:true,reminder:'08:30',signatureName:'',signatureRole:'יועץ משכנתאות',signaturePhone:'',template:'thanks',confirm:true,text:'normal',contrast:'normal'};}
@@ -196,7 +196,7 @@ async function loadData(){
  stop();
  const user=state.user;
  const adminSnap=manager(user.email)?null:await F.getDoc(ref('admins',user.email.toLowerCase()));
- state.manager=manager(user.email);state.admin=state.manager||adminSnap?.exists();
+ state.manager=manager(user.email);state.admin=state.manager||!!adminSnap?.exists();state.role=state.manager?'super_admin':(adminSnap?.data()?.role||'staff');state.canEdit=state.role!=='viewer';
  if(!state.admin){showLogin('החשבון '+user.email+' אינו מורשה למערכת הניהול.');await A.signOut(auth);return;}
  showApp();
  document.querySelectorAll('[data-manager-only]').forEach(x=>x.classList.toggle('hidden',!state.manager));
@@ -216,6 +216,7 @@ document.addEventListener('click',async e=>{
  const open=e.target.closest('[data-open]');if(open){const type=open.dataset.open,id=open.dataset.id;if(type==='inbox'||type==='lead'){if(type==='lead')setView('leads');else if(state.view!=='inbox')setView('inbox');await renderDetail(type,id);}return;}
  const btn=e.target.closest('[data-action]');if(!btn)return;const {action,id,type}=btn.dataset;
  try{
+  if(['save-lead','save-lead-fields','archive','trash','restore','email-thanks','email-balance','remove-team'].includes(action)&&!state.canEdit)throw new Error('לחשבון זה יש הרשאת צפייה בלבד.');
   if(action==='save-lead')await saveLead(id);
   if(action==='save-lead-fields')await saveLeadFields(id);
   if(action==='archive'||action==='trash')await moveRecord(type,id,action);
@@ -235,10 +236,10 @@ $('siteWhatsapp').addEventListener('change',async e=>{
  catch(err){e.target.checked=state.whatsapp;fail('לא ניתן לשמור הגדרת WhatsApp.',err);}finally{e.target.disabled=false;}
 });
 $('addTeam').addEventListener('click',async()=>{
- if(!state.manager)return;const email=$('teamEmail').value.trim().toLowerCase();
+ if(!state.manager)return;const email=$('teamEmail').value.trim().toLowerCase();const role=$('teamRole').value;
  if(!/^[^\\s@]+@gmail\\.com$/.test(email)){toast('יש להזין כתובת Gmail תקינה.');return;}
  if(manager(email)){toast('החשבון כבר מוגדר כמנהל־על.');return;}
- try{await F.setDoc(ref('admins',email),{addedBy:state.user.email,addedAt:stamp(),role:'staff'},{merge:true});$('teamEmail').value='';toast('איש הצוות נוסף.');}catch(e){fail('לא ניתן להוסיף איש צוות.',e);}
+ try{await F.setDoc(ref('admins',email),{addedBy:state.user.email,addedAt:stamp(),role},{merge:true});$('teamEmail').value='';toast('איש הצוות נוסף עם הרשאת '+({viewer:'צופה',staff:'מטפל',manager:'מנהל צוות'}[role])+'.');}catch(e){fail('לא ניתן להוסיף איש צוות.',e);}
 });
 $('loginBtn').addEventListener('click',async()=>{try{await A.signInWithPopup(auth,new A.GoogleAuthProvider());}catch(e){showLogin('הכניסה לא הושלמה: '+e.message);}});
 $('logoutBtn').addEventListener('click',()=>A.signOut(auth));
