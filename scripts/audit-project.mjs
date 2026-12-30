@@ -140,7 +140,8 @@ ok(site.includes('copied = document.execCommand(\'copy\')') &&
 
 ok(admin.includes('const EMAIL_LOGO_SVG =') &&
    admin.includes('width="5" bgcolor="#C59B27"'), 'Email layout contains the embedded original logo and permanent right-side process rail');
-ok(!admin.includes("'\\\\\\\\n") && !admin.includes("'נמען: ' + recipient + '\\\\\\\\n"),
+const doubleEscapedNewline = String.fromCharCode(92, 92, 110);
+ok(!admin.includes(doubleEscapedNewline),
    'Admin email history does not store double-escaped newline markers');
 
 const configEmails = unique([...config.matchAll(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)].map((match) => match[0].toLowerCase())).sort();
