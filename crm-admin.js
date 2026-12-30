@@ -6,7 +6,7 @@ const [{initializeApp}, A, F] = await Promise.all([
 ]);
 const app = initializeApp(config), auth = A.getAuth(app), db = F.getFirestore(app);
 const $ = id => document.getElementById(id);
-const state = {user:null,admin:false,manager:false,teamAdmin:false,canEdit:false,role:'',inbox:[],leads:[],team:[],view:'dashboard',quickFilter:'',selected:null,selectedType:null,prefs:{},unsubs:[],toastTimer:null,whatsapp:false,siteContent:null,siteContentPublished:false};
+const state = {user:null,admin:false,manager:false,teamAdmin:false,canEdit:false,role:'',inbox:[],leads:[],team:[],view:'dashboard',quickFilter:'',selected:null,selectedType:null,prefs:{},unsubs:[],toastTimer:null,whatsapp:false,siteContent:null,siteContentPublished:false,popups:[],popupEditingId:null,popupImageData:'',popupElements:[],popupBackground:'navy'};
 const statuses = {new:'חדש',contacted:'נוצר קשר',waiting_docs:'ממתין למסמכים',docs_received:'מסמכים התקבלו',review:'בדיקת תיק',offer:'הצעה נשלחה',waiting_client:'ממתין להחלטת לקוח',bank_process:'בתהליך מול הבנק',done:'הושלם',closed:'נסגר / לא רלוונטי'};
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const manager = email => MANAGERS.some(x=>x.toLowerCase()===(email||'').toLowerCase());
@@ -210,6 +210,203 @@ async function saveSiteContent(){
   paintSiteSetting();
  }finally{button.disabled=false;button.textContent='שמירת ופרסום שינויים';}
 }
+
+const popupPages={home:'עמוד הבית',m360:'משכנתא 360',calc:'מחשבון המשכנתא',about:'אודות',contact:'יצירת קשר'};
+const popupBackgrounds=['navy','cream','gold','blue','pearl','sand'];
+const popupElements=['logo','rings','goldline','dots','orbit'];
+function defaultPopup(){return {name:'',enabled:false,pages:['home'],delaySeconds:5,title:'',body:'',imageDataUrl:'',background:'navy',elements:[],buttonText:'',linkType:'internal',linkTarget:'contact'};}
+function popupValue(){
+ const pages=[...document.querySelectorAll('input[name="popupPage"]:checked')].map(x=>x.value);
+ return {
+  name:$('popupAdName').value.trim(),enabled:$('popupAdEnabled').checked,
+  pages:pages.includes('*')?['*']:pages.filter(x=>popupPages[x]),
+  delaySeconds:Number($('popupDelay').value),
+  title:$('popupTitle').value.trim(),body:$('popupBody').value.trim(),
+  imageDataUrl:state.popupImageData||'',
+  background:state.popupBackground,
+  elements:[...state.popupElements],
+  buttonText:$('popupButtonText').value.trim(),
+  linkType:$('popupLinkType').value,
+  linkTarget:$('popupLinkType').value==='internal' ? $('popupInternalTarget').value : $('popupExternalUrl').value.trim()
+ };
+}
+function setPopupPages(pages){
+ const chosen=pages?.length?pages:['home'];
+ document.querySelectorAll('input[name="popupPage"]').forEach(x=>{
+  x.checked=chosen.includes('*')?x.value==='*':chosen.includes(x.value);
+ });
+}
+function setPopupBackground(value){
+ state.popupBackground=popupBackgrounds.includes(value)?value:'navy';
+ document.querySelectorAll('[data-popup-bg]').forEach(b=>b.classList.toggle('active',b.dataset.popupBg===state.popupBackground));
+ renderPopupPreview();
+}
+function setPopupElements(values){
+ state.popupElements=popupElements.filter(x=>(values||[]).includes(x));
+ document.querySelectorAll('[data-popup-element]').forEach(b=>b.classList.toggle('active',state.popupElements.includes(b.dataset.popupElement)));
+ renderPopupPreview();
+}
+function popupDecorMarkup(elements){
+ return (elements||[]).map(el=>el==='logo'?'<img class="popup-decor-logo" src="./email-logo.svg" alt="">':'<span class="popup-decor-'+esc(el)+'"></span>').join('');
+}
+function renderPopupPreview(){
+ const p=popupValue();
+ const card=$('popupAdPreview');
+ card.className='popup-preview-card popup-bg-'+(popupBackgrounds.includes(p.background)?p.background:'navy');
+ const decor=$('popupPreviewDecor');
+ decor.innerHTML=popupDecorMarkup(p.elements);
+ $('popupPreviewTitle').textContent=p.title||'כותרת המודעה תופיע כאן';
+ $('popupPreviewBody').textContent=p.body||'כאן תופיע תצוגה מקדימה של תוכן המודעה.';
+ $('popupPreviewButton').textContent=p.linkType==='none'?'':(p.buttonText||'כיתוב הכפתור');
+ $('popupPreviewButton').classList.toggle('hidden',p.linkType==='none'||!p.buttonText);
+ const img=$('popupPreviewImage');
+ if(p.imageDataUrl&&p.imageDataUrl.startsWith('data:image/png;base64,')){img.src=p.imageDataUrl;img.classList.remove('hidden');}
+ else{img.removeAttribute('src');img.classList.add('hidden');}
+}
+function setPopupLinkMode(){
+ const mode=$('popupLinkType').value;
+ $('popupInternalWrap').classList.toggle('hidden',mode!=='internal');
+ $('popupExternalWrap').classList.toggle('hidden',mode!=='external');
+ $('popupButtonText').disabled=mode==='none';
+ renderPopupPreview();
+}
+function renderPopupList(){
+ const list=$('popupAdsList');
+ if(!list)return;
+ const rows=[...state.popups].sort((a,b)=>(date(b.updatedAt)?.getTime()||0)-(date(a.updatedAt)?.getTime()||0));
+ $('popupAdsStatus').textContent=rows.length?rows.length+' מודעות שמורות':'עדיין לא נוצרו מודעות קופצות';
+ list.innerHTML=rows.length?rows.map(p=>{
+  const pages=(p.pages||[]).includes('*')?'כל העמודים':(p.pages||[]).map(x=>popupPages[x]||x).join(', ');
+  return '<div class="popup-ad-row"><div class="popup-ad-row-main"><strong>'+esc(p.name||p.title||'מודעה ללא שם')+'</strong><div class="meta">'+esc(pages)+' · '+esc(Number(p.delaySeconds)||0)+' שניות השהיה</div><div class="chips"><span class="chip '+(p.enabled?'green':'')+'">'+(p.enabled?'פעילה':'כבויה')+'</span><span class="chip">'+esc(p.background||'navy')+'</span></div></div><div class="popup-ad-row-actions"><button type="button" class="btn line small" data-popup-action="edit" data-id="'+esc(p.id)+'">עריכה</button><button type="button" class="btn soft small" data-popup-action="toggle" data-id="'+esc(p.id)+'">'+(p.enabled?'כיבוי':'הפעלה')+'</button><button type="button" class="btn danger small" data-popup-action="delete" data-id="'+esc(p.id)+'">מחיקה</button></div></div>';
+ }).join(''):'<div class="empty"><div><h3>אין עדיין מודעות קופצות</h3><p>צרו מודעה ראשונה ובחרו היכן ומתי תופיע.</p></div></div>';
+}
+function closePopupEditor(){
+ state.popupEditingId=null;state.popupImageData='';state.popupElements=[];state.popupBackground='navy';
+ $('popupAdEditor').classList.add('hidden');
+ $('popupPngFile').value='';
+}
+function openPopupEditor(row=null){
+ const p={...defaultPopup(),...(row||{})};
+ state.popupEditingId=row?.id||null;
+ state.popupImageData=p.imageDataUrl||'';
+ $('popupAdEditor').classList.remove('hidden');
+ $('popupEditorHeading').textContent=row?'עריכת מודעה':'יצירת מודעה חדשה';
+ $('popupAdName').value=p.name||'';
+ $('popupAdEnabled').checked=!!p.enabled;
+ setPopupPages(p.pages);
+ $('popupDelay').value=String([0,3,5,10,15,20,30,45,60].includes(Number(p.delaySeconds))?Number(p.delaySeconds):5);
+ $('popupTitle').value=p.title||'';
+ $('popupBody').value=p.body||'';
+ $('popupButtonText').value=p.buttonText||'';
+ $('popupLinkType').value=p.linkType||'internal';
+ $('popupInternalTarget').value=popupPages[p.linkTarget]?p.linkTarget:'contact';
+ $('popupExternalUrl').value=p.linkType==='external'?(p.linkTarget||''):'';
+ setPopupBackground(p.background||'navy');
+ setPopupElements(p.elements||[]);
+ $('popupImageInfo').textContent=state.popupImageData?'תמונת PNG קיימת שמורה במודעה.':'לא נבחר קובץ.';
+ setPopupLinkMode();
+ renderPopupPreview();
+ $('popupAdEditor').scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function pngFileToDataUrl(file){
+ if(!file||file.type!=='image/png'||!/\.png$/i.test(file.name))throw new Error('יש לבחור קובץ PNG בלבד.');
+ const maxBytes=640*1024;
+ let blob=file;
+ if(file.size>maxBytes){
+  if(typeof createImageBitmap!=='function')throw new Error('קובץ ה־PNG גדול מדי. יש להקטין אותו עד 640KB.');
+  const bitmap=await createImageBitmap(file);
+  const scale=Math.min(1,1400/bitmap.width,1400/bitmap.height);
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+  blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!blob)throw new Error('לא ניתן להכין את תמונת ה־PNG להעלאה.');
+ }
+ if(blob.size>maxBytes)throw new Error('גם לאחר הקטנה הקובץ גדול מדי. יש להשתמש ב־PNG עד 640KB.');
+ return await new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve(String(reader.result||''));
+  reader.onerror=()=>reject(new Error('לא ניתן לקרוא את קובץ התמונה.'));
+  reader.readAsDataURL(blob);
+ });
+}
+async function handlePopupPng(){
+ const file=$('popupPngFile').files?.[0];if(!file)return;
+ $('popupImageInfo').textContent='מכין את התמונה…';
+ try{
+  state.popupImageData=await pngFileToDataUrl(file);
+  $('popupImageInfo').textContent='התמונה מוכנה לשמירה ('+Math.round((state.popupImageData.length*0.75)/1024)+'KB בקירוב).';
+  renderPopupPreview();
+ }catch(e){state.popupImageData='';$('popupImageInfo').textContent=e.message;toast(e.message);}
+}
+function validatePopup(p){
+ if(!p.name)throw new Error('יש לתת למודעה שם פנימי.');
+ if(!p.pages.length)throw new Error('יש לבחור לפחות עמוד אחד להצגת המודעה.');
+ if(!Number.isInteger(p.delaySeconds)||p.delaySeconds<0||p.delaySeconds>60)throw new Error('זמן ההשהיה חייב להיות בין 0 ל־60 שניות.');
+ if(!p.title)throw new Error('יש להזין כותרת למודעה.');
+ if(!p.body)throw new Error('יש להזין תוכן למודעה.');
+ if(!p.imageDataUrl.startsWith('data:image/png;base64,')||p.imageDataUrl.length>900000)throw new Error('יש להעלות תמונת PNG תקינה עד 640KB.');
+ if(!popupBackgrounds.includes(p.background))throw new Error('יש לבחור רקע מהקטלוג.');
+ if(p.elements.some(x=>!popupElements.includes(x)))throw new Error('נבחר אלמנט מיתוג לא מוכר.');
+ if(p.linkType==='internal'&&!popupPages[p.linkTarget])throw new Error('יש לבחור עמוד יעד באתר.');
+ if(p.linkType==='external'&&!/^https:\/\/\S+$/i.test(p.linkTarget))throw new Error('יש להזין כתובת חיצונית שמתחילה ב־https://.');
+ if(p.linkType!=='none'&&!p.buttonText)throw new Error('יש להזין כיתוב לכפתור.');
+ if(p.buttonText.length>36||p.title.length>90||p.body.length>420)throw new Error('אחד משדות הטקסט ארוך מהמותר.');
+}
+function popupPagesOverlap(a,b){
+ if(a.includes('*')||b.includes('*'))return true;
+ return a.some(x=>b.includes(x));
+}
+async function savePopupAd(){
+ if(!state.manager)throw new Error('רק מנהל־על יכול לפרסם מודעות קופצות.');
+ const p=popupValue();validatePopup(p);
+ if(p.enabled){
+  const conflict=state.popups.find(x=>x.id!==state.popupEditingId&&x.enabled&&popupPagesOverlap(x.pages||[],p.pages));
+  if(conflict)throw new Error('כבר קיימת מודעה פעילה שמוצגת באחד העמודים שנבחרו ('+(conflict.name||conflict.title)+'). יש לכבות אותה או לבחור עמודים אחרים.');
+ }
+ const button=$('savePopupAd');button.disabled=true;button.textContent='שומר…';
+ try{
+  const payload={...p,frequency:'session',createdAt:state.popupEditingId?(state.popups.find(x=>x.id===state.popupEditingId)?.createdAt||stamp()):stamp(),updatedAt:stamp(),updatedBy:state.user.email};
+  if(state.popupEditingId)await F.setDoc(ref('site_popups',state.popupEditingId),payload);
+  else {const newRef=F.doc(F.collection(db,'site_popups'));await F.setDoc(newRef,payload);}
+  toast('המודעה נשמרה. '+(p.enabled?'היא תופעל בעמודים שנבחרו.':'היא שמורה אך כבויה.'));
+  closePopupEditor();
+ }finally{button.disabled=false;button.textContent='שמירת המודעה';}
+}
+function previewPopupInOverlay(){
+ renderPopupPreview();
+ const overlay=$('popupPreviewOverlay');
+ const p=popupValue();
+ $('popupPreviewOverlayCard').className='popup-live-card popup-bg-'+p.background;
+ $('popupPreviewOverlayDecor').innerHTML=popupDecorMarkup(p.elements);
+ $('popupPreviewOverlayTitle').textContent=p.title||'כותרת המודעה';
+ $('popupPreviewOverlayBody').textContent=p.body||'תוכן המודעה';
+ const img=$('popupPreviewOverlayImage');
+ if(p.imageDataUrl){img.src=p.imageDataUrl;img.classList.remove('hidden');}else{img.removeAttribute('src');img.classList.add('hidden');}
+ $('popupPreviewOverlayButton').textContent=p.linkType==='none'?'':p.buttonText;
+ $('popupPreviewOverlayButton').classList.toggle('hidden',p.linkType==='none'||!p.buttonText);
+ overlay.classList.remove('hidden');
+}
+function closePopupPreview(){ $('popupPreviewOverlay').classList.add('hidden');}
+async function togglePopupAd(id){
+ const row=state.popups.find(x=>x.id===id);if(!row)throw new Error('המודעה לא נמצאה.');
+ const enabled=!row.enabled;
+ if(enabled){
+  const conflict=state.popups.find(x=>x.id!==id&&x.enabled&&popupPagesOverlap(x.pages||[],row.pages||[]));
+  if(conflict)throw new Error('כבר קיימת מודעה פעילה באחד העמודים האלה: '+(conflict.name||conflict.title));
+ }
+ await F.updateDoc(ref('site_popups',id),{enabled,updatedAt:stamp(),updatedBy:state.user.email});
+ toast(enabled?'המודעה הופעלה.':'המודעה כובתה.');
+}
+async function deletePopupAd(id){
+ const row=state.popups.find(x=>x.id===id);if(!row)return;
+ if(!confirm('למחוק לצמיתות את המודעה "'+(row.name||row.title)+'"?'))return;
+ await F.deleteDoc(ref('site_popups',id));
+ toast('המודעה נמחקה.');
+ if(state.popupEditingId===id)closePopupEditor();
+}
+
 async function addActivity(id,message,type='note',note=''){
  const batch=F.writeBatch(db),leadRef=ref('crm_leads',id),activityRef=F.doc(F.collection(db,'crm_leads',id,'activities'));
  batch.set(activityRef,{message,type,note,actorEmail:state.user.email,createdAt:stamp()});
