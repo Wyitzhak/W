@@ -30,6 +30,9 @@ jobs:
         with:
           enablement: true
 
+      - name: Run project integrity checks
+        run: node scripts/audit-project.mjs
+
       - name: Prepare website directory
         run: |
           mkdir -p public
