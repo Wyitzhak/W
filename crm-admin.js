@@ -317,7 +317,14 @@ document.addEventListener('click',async e=>{
 });
 $('savePrefs').addEventListener('click',savePrefs);
 $('resetPrefs').addEventListener('click',()=>{if(!confirm('לאפס את ההעדפות האישיות לברירת המחדל?'))return;state.prefs=defaultPrefs();loadPrefsToForm();applyPrefs();F.setDoc(ref('user_settings',state.user.uid),state.prefs,{merge:true}).then(()=>toast('ההעדפות אופסו ונשמרו.')).catch(e=>fail('לא ניתן לאפס העדפות.',e));});
-['siteAnnouncementEnabled','siteAnnouncementTitle','siteAnnouncementText','siteAnnouncementButtonText','siteAnnouncementButtonUrl','siteHeroLine1','siteHeroLine2','siteHeroButtonText'].forEach(id=>$(id).addEventListener('input',paintSitePreview));
+function markSiteDraft(){
+ paintSitePreview();
+ $('siteContentStatus').textContent='יש שינויים שלא פורסמו';
+}
+['siteAnnouncementEnabled','siteAnnouncementTitle','siteAnnouncementText','siteAnnouncementButtonText','siteAnnouncementButtonUrl','siteHeroLine1','siteHeroLine2','siteHeroButtonText'].forEach(id=>{
+ const element=$(id);
+ element.addEventListener(element.type==='checkbox'?'change':'input',markSiteDraft);
+});
 $('saveSiteContent').addEventListener('click',async()=>{
  try{await saveSiteContent();}
  catch(e){fail('לא ניתן לפרסם את תוכן האתר.',e);}
