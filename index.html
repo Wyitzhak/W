@@ -509,7 +509,7 @@
 
             <!-- CTAs -->
             <div class="flex flex-wrap items-center gap-3 pt-1">
-              <button type="button" data-nav="m360"
+              <button type="button" id="home360Button" data-nav="m360"
                       class="bg-white/10 hover:bg-white/20 border border-white/25 text-white font-heebo font-bold text-sm sm:text-base px-6 py-3.5 rounded-full transition">
                 <span id="siteHeroButtonText">הכירו את משכנתא 360</span>
               </button>
@@ -1453,5 +1453,65 @@ document.querySelectorAll('#nc output').forEach((o) => {
 .drag-row:active{cursor:grabbing}
 .drag-dot{position:relative;z-index:2;scale:1.35}
 </style>
+
+<style>
+#home360Button.home360-attention-once{
+  animation:home360SoftAttention 1s ease-in-out 1 both;
+}
+@keyframes home360SoftAttention{
+  0%,100%{
+    background-color:rgba(255,255,255,.10);
+    border-color:rgba(255,255,255,.25);
+    box-shadow:0 0 0 0 rgba(229,199,107,0);
+  }
+  42%,62%{
+    background-color:rgba(229,199,107,.13);
+    border-color:rgba(229,199,107,.72);
+    box-shadow:0 0 0 3px rgba(229,199,107,.08),0 0 14px rgba(229,199,107,.18);
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  #home360Button.home360-attention-once{animation:none}
+}
+</style>
+
+<script>
+(() => {
+  const button = document.getElementById('home360Button');
+  const home = document.getElementById('view-home');
+  if (!button || !home || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  const seenKey = 'home360-soft-attention-seen';
+  let alreadySeen = false;
+  try { alreadySeen = sessionStorage.getItem(seenKey) === '1'; } catch {}
+  if (alreadySeen) return;
+
+  let delayElapsed = false;
+  let shown = false;
+  let observer = null;
+
+  const showOnce = () => {
+    if (shown || !delayElapsed || document.visibilityState !== 'visible' || !home.classList.contains('active')) return;
+    shown = true;
+    try { sessionStorage.setItem(seenKey, '1'); } catch {}
+    button.classList.remove('home360-attention-once');
+    void button.offsetWidth;
+    button.classList.add('home360-attention-once');
+    window.setTimeout(() => button.classList.remove('home360-attention-once'), 1100);
+    if (observer) observer.disconnect();
+    document.removeEventListener('visibilitychange', showOnce);
+  };
+
+  window.setTimeout(() => {
+    delayElapsed = true;
+    showOnce();
+  }, 7000);
+
+  observer = new MutationObserver(showOnce);
+  observer.observe(home, { attributes: true, attributeFilter: ['class'] });
+  document.addEventListener('visibilitychange', showOnce);
+})();
+</script>
+
 </body>
 </html>
