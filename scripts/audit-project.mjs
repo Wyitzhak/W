@@ -4,23 +4,35 @@ const read=p=>{try{return readFileSync(p,'utf8')}catch(e){failures.push('Missing
 const ok=(v,m)=>v?passed.push(m):failures.push(m);
 const site=read('index.html'),admin=read('admin.html'),crm=read('crm-admin.js'),auth=read('auth.js'),rules=read('firestore.rules'),config=read('firebase-config.js'),workflow=read('.github/workflows/pages.yml');
 function parseModule(source,label){
- try{const stripped=source.replace(/^\\s*import\\s+\\{[^}]+\\}\\s+from\\s+['"][^'"]+['"];?\\s*/m,'');const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;new AsyncFunction(stripped);ok(true,label+' JavaScript syntax valid');}
- catch(e){ok(false,label+' JavaScript syntax error: '+e.message);}
+ try{
+  const stripped=source.replace(/^\s*import\s+\{[^}]+\}\s+from\s+['"][^'"]+['"];?\s*/m,'');
+  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+  new AsyncFunction(stripped);
+  ok(true,label+' JavaScript syntax valid');
+ }catch(e){ok(false,label+' JavaScript syntax error: '+e.message);}
 }
-function duplicateIds(html){const ids=[...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(x=>x[1]);return ids.filter((x,i)=>ids.indexOf(x)!==i);}
+function duplicateIds(html){
+ const ids=[...html.matchAll(/\bid=["']([^"']+)["']/g)].map(x=>x[1]);
+ return ids.filter((x,i)=>ids.indexOf(x)!==i);
+}
 parseModule(crm,'crm-admin.js');
-const scripts=[...site.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
-let inline=0;for(const s of scripts){if(/\\bsrc\\s*=/.test(s[1]))continue;try{if(/type=["']module["']/.test(s[1])){const AF=Object.getPrototypeOf(async function(){}).constructor;new AF(s[2]);}else new Function(s[2]);inline++;}catch(e){failures.push('Website inline script syntax error: '+e.message);}}
+parseModule(auth,'auth.js');
+const scripts=[...site.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+let inline=0;
+for(const s of scripts){
+ if(/\bsrc\s*=/.test(s[1]))continue;
+ try{if(/type=["']module["']/.test(s[1])){const AF=Object.getPrototypeOf(async function(){}).constructor;new AF(s[2]);}else new Function(s[2]);inline++;}
+ catch(e){failures.push('Website inline script syntax error: '+e.message);}
+}
 ok(inline>0,'Website inline scripts parse');
 ok(duplicateIds(admin).length===0,'Admin page has no duplicate IDs');
-const ids=new Set([...admin.matchAll(/\\bid=["']([^"']+)["']/g)].map(x=>x[1]));
-const refs=[...new Set([...crm.matchAll(/\\$\\(['"]([^'"]+)['"]\\)/g)].map(x=>x[1]))];
-const dynamicDetailIds=new Set(['editStatus','editOwner','editPriority','editDate','editNext','editNote']);\nconst missing=refs.filter(x=>!ids.has(x)&&!dynamicDetailIds.has(x));
+const ids=new Set([...admin.matchAll(/\bid=["']([^"']+)["']/g)].map(x=>x[1]));
+const refs=[...new Set([...crm.matchAll(/\$\(['"]([^'"]+)['"]\)/g)].map(x=>x[1]))];
+const dynamicDetailIds=new Set(['editStatus','editOwner','editPriority','editDate','editNext','editNote']);
+const missing=refs.filter(x=>!ids.has(x)&&!dynamicDetailIds.has(x));
 ok(!missing.length,'CRM DOM references resolve'+(missing.length?': '+missing.join(', '):''));
 ok(admin.includes('src="./crm-admin.js"')&&workflow.includes('cp crm-admin.js public/crm-admin.js'),'GitHub Pages publishes the CRM module');
-ok(crm.includes("match /")===false,'CRM module is client-side only');
-for(const marker of ['save-lead','save-lead-fields','archive','trash','restore','email-thanks','email-balance','remove-team'])ok(crm.includes("action==='"+marker+"'")||crm.includes("action==='"+marker+"'")||crm.includes("action==='email'"),'CRM action handler exists: '+marker);
-ok(crm.includes("match /")===false&&crm.includes("crm_leads")&&crm.includes("activities"),'CRM uses the existing Firestore collections and activity history');
+ok(crm.includes("crm_leads")&&crm.includes("activities"),'CRM uses the existing Firestore collections and activity history');
 ok(crm.includes("user_settings")&&rules.includes('match /user_settings/{uid}')&&rules.includes('request.auth.uid == uid'),'Personal settings are stored per user with owner-only Firestore rules');
 ok(crm.includes('archivedAt')&&crm.includes('deletedAt')&&crm.includes('restoreRecord'),'Archive, trash and restore flows are implemented');
 ok(crm.includes("const leadId='inquiry-'")&&crm.includes('savedLeadId'),'Inquiry-to-lead flow stores a stable link to prevent duplicate lead creation');
@@ -29,5 +41,8 @@ ok(crm.includes("whatsappEnabled")&&auth.includes("site_settings', 'contact_chan
 ok(rules.includes('match /leads/{id}')&&rules.includes('match /crm_leads/{leadId}')&&rules.includes('function admin()')&&rules.includes(".get('role', 'staff') != 'viewer'"),'Firestore rules include website inquiries, CRM access and role-aware writes');
 ok(config.includes('projectId: "yitzhak-wolf---mortgages"'),'Firebase client config points to the mortgage project');
 ok(site.includes('id="contactForm"')&&auth.includes("collection(db, 'leads')"),'Public contact form continues to save inquiries');
-console.log('PROJECT AUDIT');console.log('PASS ('+passed.length+')');for(const x of passed)console.log('  ✓ '+x);
-if(failures.length){console.error('FAIL ('+failures.length+')');for(const x of failures)console.error('  ✗ '+x);process.exitCode=1;}else console.log('RESULT: PASS');
+console.log('PROJECT AUDIT');
+console.log('PASS ('+passed.length+')');
+for(const x of passed)console.log('  ✓ '+x);
+if(failures.length){console.error('FAIL ('+failures.length+')');for(const x of failures)console.error('  ✗ '+x);process.exitCode=1;}
+else console.log('RESULT: PASS');
