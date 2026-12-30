@@ -105,7 +105,9 @@ service cloud.firestore {
 
     // רק מנהלי-העל הקבועים יכולים להוסיף או להסיר מנהלים.
     match /admins/{email} {
-      allow read, write: if manager() || teamManager();
+      allow get: if manager() || teamManager() || (signed() && request.auth.token.email == email);
+      allow list: if manager() || teamManager();
+      allow create, update, delete: if manager() || teamManager();
     }
   }
 }
