@@ -55,9 +55,9 @@ ok(crm.includes("F.collection(db,'site_popups')")&&crm.includes("data-popup-acti
 ok(auth.includes("F.where('enabled','==',true)")&&auth.includes('schedulePublicPopup')&&auth.includes('sessionStorage.getItem'), 'Public site displays enabled popups on selected pages after delay, once per session');
 ok(rules.includes('match /site_popups/{popupId}')&&rules.includes('resource.data.enabled == true')&&rules.includes('allow create, update: if manager()'),'Popup campaign data is public-read only when active and manager-write only');
 
-ok(site.includes('id="home360Button"')&&site.includes('home360SoftAttention')&&site.includes('1s ease-in-out 1 both'),'Homepage 360 button uses a single gentle one-second attention animation');
-ok(site.includes('}, 7000)')&&site.includes('home360-soft-attention-seen')&&site.includes("localStorage.setItem(seenKey, '1')"),'Homepage 360 attention runs once after seven seconds per browser session');
-ok(site.includes("prefers-reduced-motion: reduce")&&site.includes("document.visibilityState !== 'visible'"),'Homepage 360 attention respects reduced-motion and waits for a visible homepage');
+ok(site.includes('id="home360Button"')&&site.includes('home360SoftDoubleAttention')&&site.includes('5s ease-in-out 5s infinite'),'Homepage 360 button performs two subtle highlights in a repeating five-second cycle');
+ok(site.includes('5%,15%')&&site.includes('home360-attention-loop'),'Homepage 360 attention has two separate soft highlight peaks per cycle');
+ok(site.includes("prefers-reduced-motion: reduce")&&site.includes("document.visibilityState === 'visible'")&&site.includes("home.classList.contains('active')"),'Homepage 360 attention runs only on a visible homepage and respects reduced-motion');
 
 console.log('PROJECT AUDIT');
 console.log('PASS ('+passed.length+')');
