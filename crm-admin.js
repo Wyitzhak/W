@@ -39,7 +39,7 @@ function setView(view){
   if(view==='trash')renderTrash();
   if(view==='team')renderTeam();
   if(view==='personal')loadPrefsToForm();
-  if(view==='site')paintSiteSetting();
+  if(view==='site'){paintSiteSetting();renderPopupList();}
 }
 function activeRows(){return state.view==='inbox'?state.inbox.filter(x=>!x.savedLeadId&&!x.archivedAt&&!x.deletedAt):state.leads.filter(x=>!x.archivedAt&&!x.deletedAt);}
 function filteredRows(){
@@ -490,7 +490,11 @@ async function loadData(){
  if(state.teamAdmin)state.unsubs.push(F.onSnapshot(F.collection(db,'admins'),s=>{state.team=s.docs.map(d=>({id:d.id,...d.data()}));renderTeam();fillFilters();},e=>fail('לא ניתן לטעון את הצוות.',e)));
  state.unsubs.push(F.onSnapshot(ref('site_settings','contact_channels'),s=>{state.whatsapp=s.exists()&&s.data().whatsappEnabled===true;paintSiteSetting();},e=>fail('לא ניתן לקרוא הגדרות אתר.',e)));
  state.unsubs.push(F.onSnapshot(ref('site_settings','public_content'),s=>{state.siteContentPublished=s.exists();state.siteContent=s.exists()?s.data():defaultSiteContent();if(state.view==='site')paintSiteSetting();},e=>fail('לא ניתן לקרוא את תוכן האתר הציבורי. בדקו שכללי Firebase כוללים קריאת public_content.',e)));
- const p=state.prefs?.home||'dashboard';setView(p);
+state.unsubs.push(F.onSnapshot(F.collection(db,'site_popups'),s=>{
+  state.popups=s.docs.map(d=>({id:d.id,...d.data()}));
+  if(state.view==='site')renderPopupList();
+ },e=>fail('לא ניתן לטעון את המודעות הקופצות. בדקו הרשאות Firestore.',e)));
+  const p=state.prefs?.home||'dashboard';setView(p);
 }
 function refresh(){renderMetrics();fillFilters();if(state.view==='dashboard')renderDashboard();if(['inbox','leads'].includes(state.view))renderList();if(state.view==='tasks')renderTasks();if(state.view==='archive')renderArchive();if(state.view==='trash')renderTrash();}
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
@@ -512,6 +516,42 @@ document.addEventListener('click',async e=>{
   if(action==='remove-team'){const email=btn.dataset.email;if(!state.teamAdmin)throw new Error('אין הרשאה להסיר משתמשים.');if(confirm('להסיר את '+email+' מהמערכת?')){await F.deleteDoc(ref('admins',email));toast('הגישה הוסרה.');}}
  }catch(err){fail('הפעולה לא הושלמה.',err);}
 });
+
+$('newPopupAd').addEventListener('click',()=>openPopupEditor());
+$('cancelPopupEdit').addEventListener('click',closePopupEditor);
+$('savePopupAd').addEventListener('click',async()=>{try{await savePopupAd();}catch(e){fail('לא ניתן לשמור את המודעה.',e);}});
+$('previewPopupAd').addEventListener('click',previewPopupInOverlay);
+$('closePopupPreview').addEventListener('click',closePopupPreview);
+$('popupPreviewOverlay').addEventListener('click',e=>{if(e.target.id==='popupPreviewOverlay')closePopupPreview();});
+$('popupPngFile').addEventListener('change',handlePopupPng);
+$('removePopupImage').addEventListener('click',()=>{state.popupImageData='';$('popupPngFile').value='';$('popupImageInfo').textContent='התמונה הוסרה מהמודעה.';renderPopupPreview();});
+$('popupLinkType').addEventListener('change',setPopupLinkMode);
+document.querySelectorAll('input[name="popupPage"]').forEach(el=>el.addEventListener('change',()=>{
+ if(el.value==='*'&&el.checked)document.querySelectorAll('input[name="popupPage"]').forEach(x=>{if(x!==el)x.checked=false;});
+ else if(el.checked){const all=document.getElementById('popupPageAll');if(all)all.checked=false;}
+}));
+document.querySelectorAll('[data-popup-bg]').forEach(b=>b.addEventListener('click',()=>setPopupBackground(b.dataset.popupBg)));
+document.querySelectorAll('[data-popup-element]').forEach(b=>b.addEventListener('click',()=>{
+ const key=b.dataset.popupElement;
+ state.popupElements=state.popupElements.includes(key)?state.popupElements.filter(x=>x!==key):[...state.popupElements,key];
+ state.popupElements=popupElements.filter(x=>state.popupElements.includes(x));
+ document.querySelectorAll('[data-popup-element]').forEach(x=>x.classList.toggle('active',state.popupElements.includes(x.dataset.popupElement)));
+ renderPopupPreview();
+}));
+['popupAdName','popupAdEnabled','popupDelay','popupTitle','popupBody','popupButtonText','popupInternalTarget','popupExternalUrl'].forEach(id=>{
+ const el=$(id);el.addEventListener(el.type==='checkbox'||el.tagName==='SELECT'?'change':'input',renderPopupPreview);
+});
+document.addEventListener('click',async e=>{
+ const button=e.target.closest('[data-popup-action]');
+ if(!button)return;
+ const id=button.dataset.id,action=button.dataset.popupAction;
+ try{
+  if(action==='edit'){const row=state.popups.find(x=>x.id===id);if(row)openPopupEditor(row);}
+  if(action==='toggle')await togglePopupAd(id);
+  if(action==='delete')await deletePopupAd(id);
+ }catch(error){fail('פעולת המודעה לא הושלמה.',error);}
+});
+
 $('savePrefs').addEventListener('click',savePrefs);
 $('resetPrefs').addEventListener('click',()=>{if(!confirm('לאפס את ההעדפות האישיות לברירת המחדל?'))return;state.prefs=defaultPrefs();loadPrefsToForm();applyPrefs();F.setDoc(ref('user_settings',state.user.uid),state.prefs,{merge:true}).then(()=>toast('ההעדפות אופסו ונשמרו.')).catch(e=>fail('לא ניתן לאפס העדפות.',e));});
 function markSiteDraft(){
