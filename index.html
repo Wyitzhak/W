@@ -358,9 +358,16 @@
     }
   </style>
 <style>
-.wst{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}.wst text{fill:#fff;opacity:.65;font:600 8px Heebo,sans-serif}
-.wst .wpt{fill:#1A314A;stroke:#fff;stroke-width:2}.wst.on text{opacity:1;fill:#E5C76B}
+.wst{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}.wst text{fill:#fff;opacity:.65;font:600 8px Heebo,sans-serif;transition:opacity .2s ease,fill .2s ease}
+.wst .wpt{fill:#1A314A;stroke:#fff;stroke-width:2;transform-box:fill-box;transform-origin:center;transition:transform .24s ease,fill .24s ease}
+.wst.on text{opacity:1;fill:#E5C76B;font-weight:800}
+.wst.on .wpt{fill:#E5C76B;transform:scale(1.55)}
 .wst:focus-visible .wpt{stroke:#E5C76B;stroke-width:4}
+#heroYearCard{height:190px;min-height:190px;display:flex;flex-direction:column;justify-content:center}
+#heroYearCard.year-change #heroYearTitle,#heroYearCard.year-change #heroYearDesc{animation:heroYearEnter .36s ease both}
+@keyframes heroYearEnter{from{opacity:.35;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){#heroYearCard{height:204px;min-height:204px}}
+@media(prefers-reduced-motion:reduce){#heroYearCard.year-change #heroYearTitle,#heroYearCard.year-change #heroYearDesc{animation:none}.wst .wpt,.wst text{transition:none}}
 .signature-track{position:relative;overflow:visible!important;z-index:5}
 .line-dot{position:absolute;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#E5C76B;border:2px solid #fff;box-shadow:0 0 0 6px rgba(197,155,39,.25),0 0 16px #E5C76B;opacity:0;pointer-events:none}
 /* more space, fewer frames */
@@ -528,7 +535,7 @@
                 </div>
                 <svg id="wTrack" viewBox="12 12 176 176" class="w-full max-w-[18rem] mx-auto h-auto mb-5" style="direction:ltr"><circle cx="100" cy="100" r="80" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="8.5" /><path d="M 86.11 21.22 A 80.00 80.00 0 0 1 94.75 20.17" fill="none" stroke="#5A87B8" stroke-width="8.5" stroke-linecap="butt" /><path d="M 94.11 20.22 A 80.00 80.00 0 0 1 102.82 20.05" fill="none" stroke="#5C88B8" stroke-width="8.5" stroke-linecap="butt" /><path d="M 102.17 20.03 A 80.00 80.00 0 0 1 110.85 20.74" fill="none" stroke="#5D89B8" stroke-width="8.5" stroke-linecap="butt" /><path d="M 110.21 20.65 A 80.00 80.00 0 0 1 118.78 22.23" fill="none" stroke="#5F8AB8" stroke-width="8.5" stroke-linecap="butt" /><path d="M 118.15 22.09 A 80.00 80.00 0 0 1 126.51 24.52" fill="none" stroke="#618BB8" stroke-width="8.5" stroke-linecap="butt" /><path d="M 125.90 24.31 A 80.00 80.00 0 0 1 133.97 27.57" fill="none" stroke="#638CB8" stroke-width="8.5" stroke-linecap="butt" /><path d="M 133.39 27.30 A 80.00 80.00 0 0 1 141.09 31.36" fill="none" stroke="#648DB8" stroke-width="8.5" stroke-linecap="butt" /><path d="M 140.54 31.03 A 80.00 80.00 0 0 1 147.79 35.84" fill="none" stroke="#668DB8" stroke-width="8.5" stroke-linecap="butt" /><path d="M 147.27 35.46 A 80.00 80.00 0 0 1 154.01 40.98" fill="none" stroke="#688EB7" stroke-width="8.5" stroke-linecap="butt" /><path d="M 153.53 40.55 A 80.00 80.00 0 0 1 159.68 46.72" fill="none" stroke="#698FB7" stroke-width="8.5" stroke-linecap="butt" /><path d="M 159.24 46.24 A 80.00 80.00 0 0 1 164.74 53.00" fill="none" stroke="#6B90B7" stroke-width="8.5" stroke-linecap="butt" /><path d="M 164.35 52.48 A 80.00 80.00 0 0 1 169.14 59.75" fill="none" stroke="#6D91B7" stroke-width="8.5" stroke-linecap="butt" /><path d="M 168.81 59.20 A 80.00 80.00 0 0 1 172.84 66.92" fill="none" stroke="#6F92B7" stroke-width="8.5" stroke-linecap="butt" /><path d="M 172.57 66.33 A 80.00 80.00 0 0 1 175.80 74.42" fill="none" stroke="#7093B7" stroke-width="8.5" stroke-linecap="butt" /><path d="M 175.59 73.81 A 80.00 80.00 0 0 1 177.99 82.18" fill="none" stroke="#7294B7" stroke-width="8.5" stroke-linecap="butt" /><path d="M 177.84 81.55 A 80.00 80.00 0 0 1 179.39 90.12" fill="none" stroke="#7495B7" stroke-width="8.5" stroke-linecap="butt" /><path d="M 179.31 89.48 A 80.00 80.00 0 0 1 179.98 98.16" fill="none" stroke="#7696B7" stroke-width="8.5" stroke-linecap="butt" /><path d="M 179.96 97.52 A 80.00 80.00 0 0 1 179.76 106.22" fill="none" stroke="#7797B7" stroke-width="8.5" stroke-linecap="butt" /><path d="M 179.81 105.58 A 80.00 80.00 0 0 1 178.73 114.22" fill="none" stroke="#7998B7" stroke-width="8.5" stroke-linecap="butt" /><path d="M 178.84 113.59 A 80.00 80.00 0 0 1 176.89 122.07" fill="none" stroke="#7B99B7" stroke-width="8.5" stroke-linecap="butt" /><path d="M 177.07 121.45 A 80.00 80.00 0 0 1 174.28 129.70" fill="none" stroke="#7C9AB7" stroke-width="8.5" stroke-linecap="butt" /><path d="M 174.52 129.10 A 80.00 80.00 0 0 1 170.91 137.03" fill="none" stroke="#7E9AB7" stroke-width="8.5" stroke-linecap="butt" /><path d="M 171.21 136.46 A 80.00 80.00 0 0 1 166.83 143.98" fill="none" stroke="#809BB7" stroke-width="8.5" stroke-linecap="butt" /><path d="M 167.18 143.44 A 80.00 80.00 0 0 1 162.06 150.49" fill="none" stroke="#829CB6" stroke-width="8.5" stroke-linecap="butt" /><path d="M 162.46 149.98 A 80.00 80.00 0 0 1 156.66 156.48" fill="none" stroke="#839DB6" stroke-width="8.5" stroke-linecap="butt" /><path d="M 157.11 156.02 A 80.00 80.00 0 0 1 150.69 161.89" fill="none" stroke="#859EB6" stroke-width="8.5" stroke-linecap="butt" /><path d="M 151.18 161.48 A 80.00 80.00 0 0 1 144.20 166.68" fill="none" stroke="#879FB6" stroke-width="8.5" stroke-linecap="butt" /><path d="M 144.74 166.32 A 80.00 80.00 0 0 1 137.26 170.79" fill="none" stroke="#88A0B6" stroke-width="8.5" stroke-linecap="butt" /><path d="M 137.83 170.49 A 80.00 80.00 0 0 1 129.95 174.18" fill="none" stroke="#8AA1B6" stroke-width="8.5" stroke-linecap="butt" /><path d="M 130.54 173.94 A 80.00 80.00 0 0 1 122.33 176.82" fill="none" stroke="#8CA2B6" stroke-width="8.5" stroke-linecap="butt" /><path d="M 122.94 176.64 A 80.00 80.00 0 0 1 114.48 178.68" fill="none" stroke="#8EA3B6" stroke-width="8.5" stroke-linecap="butt" /><path d="M 115.11 178.56 A 80.00 80.00 0 0 1 106.48 179.74" fill="none" stroke="#91A4B4" stroke-width="8.5" stroke-linecap="butt" /><path d="M 107.13 179.68 A 80.00 80.00 0 0 1 98.42 179.98" fill="none" stroke="#94A6B0" stroke-width="8.5" stroke-linecap="butt" /><path d="M 99.07 179.99 A 80.00 80.00 0 0 1 90.38 179.42" fill="none" stroke="#98A7AD" stroke-width="8.5" stroke-linecap="butt" /><path d="M 91.02 179.49 A 80.00 80.00 0 0 1 82.43 178.05" fill="none" stroke="#9CA9AA" stroke-width="8.5" stroke-linecap="butt" /><path d="M 83.06 178.19 A 80.00 80.00 0 0 1 74.67 175.88" fill="none" stroke="#9FAAA7" stroke-width="8.5" stroke-linecap="butt" /><path d="M 75.28 176.08 A 80.00 80.00 0 0 1 67.16 172.95" fill="none" stroke="#A3ACA4" stroke-width="8.5" stroke-linecap="butt" /><path d="M 67.74 173.21 A 80.00 80.00 0 0 1 59.98 169.27" fill="none" stroke="#A7ADA1" stroke-width="8.5" stroke-linecap="butt" /><path d="M 60.54 169.59 A 80.00 80.00 0 0 1 53.21 164.89" fill="none" stroke="#AAAF9E" stroke-width="8.5" stroke-linecap="butt" /><path d="M 53.73 165.26 A 80.00 80.00 0 0 1 46.91 159.85" fill="none" stroke="#AEB09A" stroke-width="8.5" stroke-linecap="butt" /><path d="M 47.40 160.27 A 80.00 80.00 0 0 1 41.16 154.20" fill="none" stroke="#B2B297" stroke-width="8.5" stroke-linecap="butt" /><path d="M 41.60 154.67 A 80.00 80.00 0 0 1 36.00 148.00" fill="none" stroke="#B5B394" stroke-width="8.5" stroke-linecap="butt" /><path d="M 36.39 148.52 A 80.00 80.00 0 0 1 31.49 141.31" fill="none" stroke="#B9B591" stroke-width="8.5" stroke-linecap="butt" /><path d="M 31.83 141.87 A 80.00 80.00 0 0 1 27.68 134.21" fill="none" stroke="#BDB68E" stroke-width="8.5" stroke-linecap="butt" /><path d="M 27.96 134.79 A 80.00 80.00 0 0 1 24.61 126.75" fill="none" stroke="#C0B88B" stroke-width="8.5" stroke-linecap="butt" /><path d="M 24.82 127.36 A 80.00 80.00 0 0 1 22.30 119.03" fill="none" stroke="#C4B987" stroke-width="8.5" stroke-linecap="butt" /><path d="M 22.45 119.65 A 80.00 80.00 0 0 1 20.78 111.11" fill="none" stroke="#C8BB84" stroke-width="8.5" stroke-linecap="butt" /><path d="M 20.87 111.75 A 80.00 80.00 0 0 1 20.06 103.08" fill="none" stroke="#CBBC81" stroke-width="8.5" stroke-linecap="butt" /><path d="M 20.09 103.72 A 80.00 80.00 0 0 1 20.16 95.01" fill="none" stroke="#CFBE7E" stroke-width="8.5" stroke-linecap="butt" /><path d="M 20.12 95.66 A 80.00 80.00 0 0 1 21.06 87.00" fill="none" stroke="#D3BF7B" stroke-width="8.5" stroke-linecap="butt" /><path d="M 20.96 87.64 A 80.00 80.00 0 0 1 22.77 79.12" fill="none" stroke="#D6C178" stroke-width="8.5" stroke-linecap="butt" /><path d="M 22.61 79.74 A 80.00 80.00 0 0 1 25.27 71.45" fill="none" stroke="#DAC274" stroke-width="8.5" stroke-linecap="butt" /><path d="M 25.04 72.06 A 80.00 80.00 0 0 1 28.52 64.07" fill="none" stroke="#DEC471" stroke-width="8.5" stroke-linecap="butt" /><path d="M 28.23 64.65 A 80.00 80.00 0 0 1 32.16 57.61" fill="none" stroke="#E1C56E" stroke-width="8.5" stroke-linecap="butt" /><circle cx="86.11" cy="21.22" r="4.25" fill="#5A87B8" /><circle cx="32.16" cy="57.61" r="6.6" fill="#E5C76B" />
     <polyline points="56,74 79,128 100,82" fill="none" stroke="#FFFFFF" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round" /><polyline points="100,82 121,128 144,74" fill="none" stroke="#E5C76B" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round" /><g class="wst" data-year="1" tabindex="0" role="button" aria-label="שנה 1"><circle cx="144" cy="74" r="13" fill="transparent"/><circle class="wpt" cx="144" cy="74" r="3.5"/><text x="144" y="62" text-anchor="middle">שנה 1</text></g><g class="wst" data-year="2" tabindex="0" role="button" aria-label="שנה 2"><circle cx="121" cy="128" r="13" fill="transparent"/><circle class="wpt" cx="121" cy="128" r="3.5"/><text x="121" y="147" text-anchor="middle">שנה 2</text></g><g class="wst" data-year="3" tabindex="0" role="button" aria-label="שנה 3"><circle cx="100" cy="82" r="13" fill="transparent"/><circle class="wpt" cx="100" cy="82" r="3.5"/><text x="100" y="70" text-anchor="middle">שנה 3</text></g><g class="wst" data-year="4" tabindex="0" role="button" aria-label="שנה 4"><circle cx="79" cy="128" r="13" fill="transparent"/><circle class="wpt" cx="79" cy="128" r="3.5"/><text x="79" y="147" text-anchor="middle">שנה 4</text></g><g class="wst" data-year="5" tabindex="0" role="button" aria-label="שנה 5"><circle cx="56" cy="74" r="13" fill="transparent"/><circle class="wpt" cx="56" cy="74" r="3.5"/><text x="56" y="62" text-anchor="middle">שנה 5</text></g><circle id="wHalo" cx="144" cy="74" r="10" fill="#C59B27" opacity=".3"/><circle id="wDot" cx="144" cy="74" r="6" fill="#E5C76B" stroke="#FFF" stroke-width="2.2" pointer-events="none"/></svg>
-                <div class="rounded-2xl hero-sub-box p-4 text-right min-h-[96px]">
+                <div id="heroYearCard" class="rounded-2xl hero-sub-box p-4 text-right hero-year-card">
                   <div id="heroYearTitle" class="font-heebo font-extrabold text-sm text-gold-light mb-1">שנה 1 — התאקלמות ובדיקת תנאים</div>
                   <p id="heroYearDesc" class="text-xs sm:text-sm text-white/85 leading-relaxed">
                     בדיקה שהחיובים והמסמכים מהבנק תואמים למה שסוכם, פיענוח ניירת ראשונה והפקת דו״ח שנתי יזום ראשון.
@@ -1215,16 +1222,41 @@ document.querySelectorAll('#nc output').forEach((o) => {
       };
       const P = [[144,74],[121,128],[100,82],[79,128],[56,74]];
       const wDot = document.getElementById('wDot'), wHalo = document.getElementById('wHalo');
+      const wTrack = document.getElementById('wTrack');
+      const yearCard = document.getElementById('heroYearCard');
       const stations = document.querySelectorAll('.wst');
       const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let cur = 0, goal = 0, dir = 1, pos = 0, rest = 0, auto = !calm, last = null;
       function show(i) {
         const d = yearData[i + 1];
         document.getElementById('liveYearBadge').textContent = `שנה ${i + 1}`;
+        yearCard.classList.remove('year-change');
+        void yearCard.offsetWidth;
         document.getElementById('heroYearTitle').textContent = d.title;
         document.getElementById('heroYearDesc').textContent = d.desc;
-        stations.forEach((s, k) => s.classList.toggle('on', k === i));
+        yearCard.classList.add('year-change');
+        stations.forEach((s, k) => {
+          const active = k === i;
+          s.classList.toggle('on', active);
+          s.setAttribute('aria-pressed', String(active));
+        });
       }
+      function selectYear(i) {
+        auto = false;
+        rest = 0;
+        goal = Math.max(0, Math.min(4, i));
+        if (calm) {
+          pos = cur = goal;
+          show(cur);
+          const point = P[cur];
+          [wDot, wHalo].forEach((c) => { c.setAttribute('cx', point[0]); c.setAttribute('cy', point[1]); });
+        }
+      }
+      wTrack.addEventListener('wheel', (event) => {
+        if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || event.deltaY === 0) return;
+        event.preventDefault();
+        selectYear(goal + (event.deltaY > 0 ? 1 : -1));
+      }, { passive: false });
       function step(t) {
         const dt = last === null ? 0 : Math.min(50, t - last); last = t;
         if (pos !== goal) {
@@ -1241,9 +1273,30 @@ document.querySelectorAll('#nc output').forEach((o) => {
         requestAnimationFrame(step);
       }
       stations.forEach((s, i) => {
-        const go = () => { auto = false; goal = i; if (calm) { pos = cur = i; show(i); } };
+        const go = () => selectYear(i);
         s.addEventListener('click', go);
-        s.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+        s.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); return; }
+          if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            const next = Math.min(4, i + 1);
+            stations[next].focus();
+            selectYear(next);
+          } else if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            const previous = Math.max(0, i - 1);
+            stations[previous].focus();
+            selectYear(previous);
+          } else if (e.key === 'Home') {
+            e.preventDefault();
+            stations[0].focus();
+            selectYear(0);
+          } else if (e.key === 'End') {
+            e.preventDefault();
+            stations[4].focus();
+            selectYear(4);
+          }
+        });
       });
       show(0);
       requestAnimationFrame(step);
