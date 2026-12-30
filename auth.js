@@ -268,7 +268,7 @@ async function start() {
   };
 
   const popupStyle = document.createElement('style');
-  popupStyle.textContent = \`
+  popupStyle.textContent = `
     .site-popup-overlay{position:fixed;inset:0;z-index:10050;background:rgba(5,17,30,.78);backdrop-filter:blur(5px);display:grid;place-items:center;padding:18px;animation:sitePopupFade .22s ease-out}
     .site-popup-card{position:relative;isolation:isolate;width:min(560px,100%);max-height:min(90vh,820px);overflow:auto;border-radius:25px;padding:32px 28px;display:grid;place-items:center;box-shadow:0 28px 90px rgba(0,0,0,.42);animation:sitePopupRise .28s ease-out}
     .site-popup-content{position:relative;z-index:2;width:100%;display:grid;justify-items:center;gap:14px;text-align:center}
@@ -294,7 +294,7 @@ async function start() {
     @keyframes sitePopupRise{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
     @media(max-width:520px){.site-popup-card{padding:28px 18px;border-radius:18px;max-height:92vh}.site-popup-content p{font-size:14px}.site-popup-image{max-height:220px}}
     @media(prefers-reduced-motion:reduce){.site-popup-overlay,.site-popup-card{animation:none}}
-  \`;
+  `;
   document.head.appendChild(popupStyle);
 
   F.onSnapshot(F.query(F.collection(db,'site_popups'),F.where('enabled','==',true)),snapshot=>{
