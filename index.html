@@ -1529,5 +1529,49 @@ document.querySelectorAll('#nc output').forEach((o) => {
 })();
 </script>
 
+<style>
+/* A slow, low-contrast gold-white sheen passing over the existing 360 button. */
+#home360Button{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+}
+#home360Button > span{
+  position:relative;
+  z-index:1;
+}
+#home360Button::after{
+  content:"";
+  position:absolute;
+  z-index:0;
+  top:-32%;
+  bottom:-32%;
+  left:-28%;
+  width:24%;
+  pointer-events:none;
+  opacity:0;
+  transform:translateX(0) skewX(-19deg);
+  background:linear-gradient(
+    90deg,
+    rgba(229,199,107,0) 0%,
+    rgba(229,199,107,.06) 28%,
+    rgba(255,255,255,.22) 50%,
+    rgba(229,199,107,.08) 72%,
+    rgba(229,199,107,0) 100%
+  );
+  animation:home360SlowGradientSweep 14s linear infinite;
+  will-change:transform,opacity;
+}
+@keyframes home360SlowGradientSweep{
+  0%{transform:translateX(0) skewX(-19deg);opacity:0}
+  9%{opacity:.52}
+  86%{opacity:.52}
+  100%{transform:translateX(650%) skewX(-19deg);opacity:0}
+}
+@media(prefers-reduced-motion:reduce){
+  #home360Button::after{animation:none;display:none}
+}
+</style>
+
 </body>
 </html>
