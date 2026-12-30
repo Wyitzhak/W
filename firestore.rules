@@ -31,6 +31,11 @@ service cloud.firestore {
       return manager() || teamMember();
     }
 
+    function teamManager() {
+      return teamMember() &&
+        get(/databases/$(database)/documents/admins/$(request.auth.token.email)).data.get('role', 'staff') == 'manager';
+    }
+
     // תיבת הפניות מהאתר. לקוח מחובר יכול ליצור פנייה;
     // רק צוות מורשה יכול לצפות, לעדכן או למחוק.
     match /leads/{id} {
@@ -100,7 +105,7 @@ service cloud.firestore {
 
     // רק מנהלי-העל הקבועים יכולים להוסיף או להסיר מנהלים.
     match /admins/{email} {
-      allow read, write: if manager();
+      allow read, write: if manager() || teamManager();
     }
   }
 }
