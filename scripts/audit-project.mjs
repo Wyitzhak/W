@@ -169,11 +169,11 @@ ok(rules.includes('request.resource.data.createdAt == request.time') &&
    rules.includes('match /email_messages/{messageId}'),
    'Firestore access model contains expected lead, CRM, and audit-history rules');
 
-warn(admin.includes('httpsCallable') === false,
+warn(admin.includes('httpsCallable'),
   'Cloud Function sendCrmEmail exists but is not connected to the current admin UI; current supported email flow remains copy/paste or mailto draft.');
-warn(site.includes('const REF = 4.8'),
+warn(!site.includes('const REF = 4.8'),
   'Mortgage calculator still uses a hard-coded 4.8% reference rate; it needs periodic manual validation against current Bank of Israel data.');
-warn(site.includes('https://cdn.tailwindcss.com'),
+warn(!site.includes('https://cdn.tailwindcss.com'),
   'Website loads Tailwind from the external Play CDN; a compiled local stylesheet would reduce runtime CDN dependency.');
 
 console.log('PROJECT AUDIT');
