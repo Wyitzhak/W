@@ -63,6 +63,11 @@ ok(site.includes("document.visibilityState === 'visible'")&&site.includes("home.
 ok(site.includes('home360SlowGradientSweep')&&site.includes('animation:home360SlowGradientSweep 14s linear infinite'),'Homepage 360 button has a very slow continuous gradient sheen');
 ok(site.includes('rgba(255,255,255,.22)')&&site.includes('opacity:.52')&&site.includes('skewX(-19deg)'),'Homepage 360 gradient sheen remains low-contrast and narrow');
 ok(site.includes('#home360Button::after{animation:none;display:none}')&&site.includes('prefers-reduced-motion:reduce'),'Homepage 360 gradient sheen respects reduced-motion');
+ok(site.includes('id="heroYearCard"')&&site.includes('#heroYearCard{height:190px;min-height:190px')&&site.includes('height:204px;min-height:204px'),'Homepage year description area reserves stable height across all five years');
+ok(site.includes("wTrack.addEventListener('wheel'")&&site.includes("event.deltaY > 0 ? 1 : -1")&&site.includes('selectYear(goal +'),'Homepage year selector supports vertical scrolling along the W stations');
+ok(site.includes("s.setAttribute('aria-pressed', String(active))")&&site.includes("e.key === 'ArrowDown'")&&site.includes("e.key === 'ArrowUp'"),'Homepage W year points expose active state and keyboard navigation');
+ok(site.includes('@keyframes heroYearEnter')&&site.includes('heroYearCard.year-change'),'Homepage year copy changes with a soft transition without resizing its card');
+
 
 console.log('PROJECT AUDIT');
 console.log('PASS ('+passed.length+')');
