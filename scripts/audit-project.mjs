@@ -145,6 +145,9 @@ ok(admin.includes("firestore.onSnapshot(firestore.collection(db,'crm_leads')") &
 ok(admin.includes("firestore.onSnapshot(firestore.collection(db,'leads')") &&
    admin.includes("timestamp(b.createdAt || b.savedAt)") &&
    admin.includes("timestamp(a.createdAt || a.savedAt)"), 'Inbox list includes legacy inquiries without createdAt and sorts with savedAt fallback');
+ok(admin.includes("const q = firestore.collection(db,'crm_leads',id,'activities')") &&
+   admin.includes("(asDate(b.createdAt)?.getTime() || 0) - (asDate(a.createdAt)?.getTime() || 0)"), 'Activity history includes legacy entries and sorts locally');
+ok(admin.includes("e.target.value=oldStatus;") && admin.includes("לא ניתן לעדכן סטטוס"), 'Failed CRM status changes revert in the UI');
 
 ok(admin.includes('const EMAIL_LOGO_SVG =') &&
    admin.includes('width="5" bgcolor="#C59B27"'), 'Email layout contains the embedded original logo and permanent right-side process rail');
