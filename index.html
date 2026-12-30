@@ -1455,23 +1455,23 @@ document.querySelectorAll('#nc output').forEach((o) => {
 </style>
 
 <style>
-#home360Button.home360-attention-once{
-  animation:home360SoftAttention 1s ease-in-out 1 both;
+#home360Button.home360-attention-loop{
+  animation:home360SoftDoubleAttention 5s ease-in-out 5s infinite;
 }
-@keyframes home360SoftAttention{
-  0%,100%{
+@keyframes home360SoftDoubleAttention{
+  0%,2%,8%,12%,18%,20%,100%{
     background-color:rgba(255,255,255,.10);
     border-color:rgba(255,255,255,.25);
     box-shadow:0 0 0 0 rgba(229,199,107,0);
   }
-  42%,62%{
+  5%,15%{
     background-color:rgba(229,199,107,.13);
     border-color:rgba(229,199,107,.72);
     box-shadow:0 0 0 3px rgba(229,199,107,.08),0 0 14px rgba(229,199,107,.18);
   }
 }
 @media(prefers-reduced-motion:reduce){
-  #home360Button.home360-attention-once{animation:none}
+  #home360Button.home360-attention-loop{animation:none}
 }
 </style>
 
@@ -1481,35 +1481,15 @@ document.querySelectorAll('#nc output').forEach((o) => {
   const home = document.getElementById('view-home');
   if (!button || !home || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-  const seenKey = 'home360-soft-attention-seen';
-  let alreadySeen = false;
-  try { alreadySeen = localStorage.getItem(seenKey) === '1'; } catch {}
-  if (alreadySeen) return;
-
-  let delayElapsed = false;
-  let shown = false;
-  let observer = null;
-
-  const showOnce = () => {
-    if (shown || !delayElapsed || document.visibilityState !== 'visible' || !home.classList.contains('active')) return;
-    shown = true;
-    try { localStorage.setItem(seenKey, '1'); } catch {}
-    button.classList.remove('home360-attention-once');
-    void button.offsetWidth;
-    button.classList.add('home360-attention-once');
-    window.setTimeout(() => button.classList.remove('home360-attention-once'), 1100);
-    if (observer) observer.disconnect();
-    document.removeEventListener('visibilitychange', showOnce);
+  const syncAttention = () => {
+    const shouldAnimate = document.visibilityState === 'visible' && home.classList.contains('active');
+    button.classList.toggle('home360-attention-loop', shouldAnimate);
   };
 
-  window.setTimeout(() => {
-    delayElapsed = true;
-    showOnce();
-  }, 7000);
-
-  observer = new MutationObserver(showOnce);
+  const observer = new MutationObserver(syncAttention);
   observer.observe(home, { attributes: true, attributeFilter: ['class'] });
-  document.addEventListener('visibilitychange', showOnce);
+  document.addEventListener('visibilitychange', syncAttention);
+  syncAttention();
 })();
 </script>
 
