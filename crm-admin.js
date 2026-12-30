@@ -62,10 +62,14 @@ function renderMetrics(){
 function renderList(){
  const rows=filteredRows().sort((a,b)=>(date(b.createdAt||b.updatedAt)?.getTime()||0)-(date(a.createdAt||a.updatedAt)?.getTime()||0));
  $('listCount').textContent=rows.length;
+ if(state.prefs.list==='table'&&rows.length){
+  $('items').innerHTML='<div class="tablewrap"><table><thead><tr><th>שם</th><th>טלפון</th><th>נושא</th><th>סטטוס</th><th>מעקב</th></tr></thead><tbody>'+rows.map(x=>{const d=norm(x),type=state.view==='inbox'?'inbox':'lead';return '<tr><td><button class="btn line small" data-open="'+type+'" data-id="'+esc(x.id)+'">'+esc(d.name)+'</button></td><td>'+esc(d.phone)+'</td><td>'+esc(d.topic)+'</td><td>'+(type==='inbox'?'פנייה חדשה':esc(statuses[x.status||'new']))+'</td><td>'+esc(dayText(x.followUpAt))+'</td></tr>';}).join('')+'</tbody></table></div>';
+  return;
+ }
  $('items').innerHTML=rows.length?rows.map(x=>{
   const d=norm(x),type=state.view==='inbox'?'inbox':'lead',sel=state.selected?.id===x.id&&state.selectedType===type;
   const badge=type==='inbox'?'<span class="chip">פנייה חדשה</span>':'<span class="chip">'+esc(statuses[x.status||'new'])+'</span>';
-  return '<article class="item '+(sel?'selected':'')+'" data-open="'+type+'" data-id="'+esc(x.id)+'"><div class="itemtop"><div><div class="itemname">'+esc(d.name)+'</div><div class="meta">'+esc(d.phone)+' · '+esc(d.email)+'</div></div>'+badge+'</div><div class="excerpt">'+esc(d.topic)+(d.bank&&d.bank!=='לא צוין'?' · '+esc(d.bank):'')+'</div>'+(x.followUpAt?'<div class="meta '+(overdue(x)?'':'')+'">מעקב: '+esc(dayText(x.followUpAt))+'</div>':'')+'<div class="chips">'+(x.priority==='high'?'<span class="chip goldchip">עדיפות גבוהה</span>':'')+(x.assignedTo?'<span class="chip">'+esc(x.assignedTo)+'</span>':'')+'</div></article>';
+  return '<article class="item '+(sel?'selected':'')+'" data-open="'+type+'" data-id="'+esc(x.id)+'"><div class="itemtop"><div><div class="itemname">'+esc(d.name)+'</div><div class="meta">'+esc(d.phone)+' · '+esc(d.email)+'</div></div>'+badge+'</div><div class="excerpt">'+esc(d.topic)+(d.bank&&d.bank!=='לא צוין'?' · '+esc(d.bank):'')+'</div>'+(x.followUpAt?'<div class="meta">מעקב: '+esc(dayText(x.followUpAt))+'</div>':'')+'<div class="chips">'+(x.priority==='high'?'<span class="chip goldchip">עדיפות גבוהה</span>':'')+(x.assignedTo?'<span class="chip">'+esc(x.assignedTo)+'</span>':'')+'</div></article>';
  }).join(''):'<div class="empty"><div><h3>אין רשומות להצגה</h3><p>לא נמצאו פריטים התואמים לחיפוש או לסינון.</p></div></div>';
 }
 function info(label,value){return '<div class="infocell"><div class="infolabel">'+label+'</div><div class="infovalue">'+esc(value||'לא צוין')+'</div></div>';}
@@ -191,7 +195,7 @@ async function openEmail(id,kind){
 async function loadData(){
  stop();
  const user=state.user;
- const adminSnap=manager(user.email)?null:await F.getDoc(ref('admins',user.email));
+ const adminSnap=manager(user.email)?null:await F.getDoc(ref('admins',user.email.toLowerCase()));
  state.manager=manager(user.email);state.admin=state.manager||adminSnap?.exists();
  if(!state.admin){showLogin('החשבון '+user.email+' אינו מורשה למערכת הניהול.');await A.signOut(auth);return;}
  showApp();
@@ -223,7 +227,7 @@ document.addEventListener('click',async e=>{
  }catch(err){fail('הפעולה לא הושלמה.',err);}
 });
 $('savePrefs').addEventListener('click',savePrefs);
-$('resetPrefs').addEventListener('click',()=>{if(!confirm('לאפס את ההעדפות האישיות לברירת המחדל?'))return;state.prefs=defaultPrefs();loadPrefsToForm();});
+$('resetPrefs').addEventListener('click',()=>{if(!confirm('לאפס את ההעדפות האישיות לברירת המחדל?'))return;state.prefs=defaultPrefs();loadPrefsToForm();applyPrefs();F.setDoc(ref('user_settings',state.user.uid),state.prefs,{merge:true}).then(()=>toast('ההעדפות אופסו ונשמרו.')).catch(e=>fail('לא ניתן לאפס העדפות.',e));});
 $('siteWhatsapp').addEventListener('change',async e=>{
  if(!state.manager){e.target.checked=state.whatsapp;return;}
  const value=e.target.checked;e.target.disabled=true;
