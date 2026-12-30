@@ -138,6 +138,11 @@ ok(site.includes('id="customerEmail"') && site.includes('id="bank"') &&
 ok(site.includes('copied = document.execCommand(\'copy\')') &&
    site.includes('copied ? \'הפנייה הועתקה ללוח בהצלחה\''), 'Copy-inquiry fallback reports success only when copy succeeds');
 
+ok(admin.includes("currentUser?.email || ''"), 'Team users can assign a lead to themselves');
+ok(admin.includes("firestore.onSnapshot(firestore.collection(db,'crm_leads')") &&
+   admin.includes("updatedAt || b.createdAt") === false &&
+   admin.includes("b.updatedAt || b.createdAt"), 'CRM list includes legacy documents without updatedAt and sorts with createdAt fallback');
+
 ok(admin.includes('const EMAIL_LOGO_SVG =') &&
    admin.includes('width="5" bgcolor="#C59B27"'), 'Email layout contains the embedded original logo and permanent right-side process rail');
 const doubleEscapedNewline = String.fromCharCode(92, 92, 110);
@@ -171,6 +176,10 @@ ok(rules.includes('request.resource.data.createdAt == request.time') &&
 
 warn(admin.includes('httpsCallable'),
   'Cloud Function sendCrmEmail exists but is not connected to the current admin UI; current supported email flow remains copy/paste or mailto draft.');
+ok(site.includes('מניחה ריבית ממוצעת אחת') &&
+   site.includes('ריבית הייחוס במחשבון היא 4.8%') &&
+   site.includes('לנתוני הריבית באתר בנק ישראל'), 'Mortgage calculator explains its single-rate assumption and links to official benchmark data');
+
 warn(!site.includes('const REF = 4.8'),
   'Mortgage calculator still uses a hard-coded 4.8% reference rate; it needs periodic manual validation against current Bank of Israel data.');
 warn(!site.includes('https://cdn.tailwindcss.com'),
