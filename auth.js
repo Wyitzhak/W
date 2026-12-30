@@ -126,6 +126,195 @@ async function start() {
     applyPublicContent();
   });
 
+
+  // Popup campaigns are public content, selected by the page currently shown.
+  // Each active campaign is displayed once per browser session after its configured delay.
+  const popupPageNames = ['home','m360','calc','about','contact'];
+  let publicPopupAds = [];
+  let popupTimer = null;
+  let popupLastPage = '';
+  let popupOverlay = null;
+  let popupShownId = '';
+
+  const popupBgStyles = {
+    navy: 'linear-gradient(145deg,#1A314A,#0F233A)',
+    cream: 'linear-gradient(145deg,#FAF8F5,#F3EDE4)',
+    gold: 'linear-gradient(145deg,#E5C76B,#C59B27)',
+    blue: 'linear-gradient(145deg,#1B3B5F,#52769A)',
+    pearl: 'linear-gradient(145deg,#fff,#e8edf2)',
+    sand: 'linear-gradient(145deg,#E7DCCB,#FAF8F5)'
+  };
+  const popupTextColors = {navy:'#fff',cream:'#1B3B5F',gold:'#0F233A',blue:'#fff',pearl:'#1B3B5F',sand:'#1B3B5F'};
+  const popupSafeImage = value => typeof value === 'string' &&
+    value.startsWith('data:image/png;base64,') && value.length <= 900000;
+
+  const getActivePopupPage = () => {
+    const active = document.querySelector('.page-view.active');
+    const page = active?.id?.replace(/^view-/, '') || 'home';
+    return popupPageNames.includes(page) ? page : 'home';
+  };
+  const popupWasShown = id => {
+    try { return sessionStorage.getItem('site-popup-seen-' + id) === '1'; }
+    catch { return popupShownId === id; }
+  };
+  const markPopupShown = id => {
+    popupShownId = id;
+    try { sessionStorage.setItem('site-popup-seen-' + id, '1'); } catch {}
+  };
+
+  const makePopupDecor = (parent, elements = [], background = 'navy') => {
+    (Array.isArray(elements) ? elements : []).forEach(kind => {
+      if (!['logo','rings','goldline','dots','orbit'].includes(kind)) return;
+      if (kind === 'logo') {
+        const logo = document.createElement('img');
+        logo.src = './email-logo.svg';
+        logo.alt = '';
+        logo.className = 'site-popup-decor-logo';
+        parent.appendChild(logo);
+      } else {
+        const shape = document.createElement('span');
+        shape.className = 'site-popup-decor-' + kind;
+        parent.appendChild(shape);
+      }
+    });
+  };
+
+  const closePublicPopup = () => {
+    if (popupOverlay) popupOverlay.remove();
+    popupOverlay = null;
+  };
+
+  const showPublicPopup = ad => {
+    if (popupOverlay || !ad || !ad.id || !popupSafeImage(ad.imageDataUrl)) return;
+    if (!popupBgStyles[ad.background]) return;
+    popupOverlay = document.createElement('div');
+    popupOverlay.className = 'site-popup-overlay';
+    popupOverlay.setAttribute('role','dialog');
+    popupOverlay.setAttribute('aria-modal','true');
+    popupOverlay.setAttribute('aria-label',String(ad.title || 'הודעה'));
+    const card = document.createElement('div');
+    card.className = 'site-popup-card popup-bg-' + ad.background;
+    card.style.background = popupBgStyles[ad.background];
+    card.style.color = popupTextColors[ad.background] || '#fff';
+    const decor = document.createElement('div');
+    decor.className = 'site-popup-decor';
+    makePopupDecor(decor,ad.elements,ad.background);
+    const close = document.createElement('button');
+    close.type = 'button';close.className='site-popup-close';close.textContent='×';
+    close.setAttribute('aria-label','סגירת המודעה');
+    close.addEventListener('click',closePublicPopup);
+    const content = document.createElement('div');
+    content.className='site-popup-content';
+    const image = document.createElement('img');
+    image.className='site-popup-image';image.src=ad.imageDataUrl;
+    image.alt=String(ad.title||'תמונה במודעה').slice(0,90);
+    const title = document.createElement('h2');
+    title.textContent=String(ad.title||'').slice(0,90);
+    const body = document.createElement('p');
+    body.textContent=String(ad.body||'').slice(0,420);
+    content.append(image,title,body);
+    if(ad.linkType!=='none' && String(ad.buttonText||'').trim()){
+      const button = document.createElement('a');
+      button.className='site-popup-cta';
+      button.textContent=String(ad.buttonText).slice(0,36);
+      if(ad.linkType==='internal' && popupPageNames.includes(ad.linkTarget)){
+        button.href='#';
+        button.addEventListener('click',event=>{
+          event.preventDefault();
+          closePublicPopup();
+          const nav = document.querySelector('[data-nav="' + ad.linkTarget + '"]');
+          if(nav)nav.click();
+        });
+      } else if(ad.linkType==='external' && /^https:\/\/\S+$/i.test(String(ad.linkTarget||''))){
+        button.href=ad.linkTarget;
+        button.target='_blank';
+        button.rel='noopener noreferrer';
+        button.addEventListener('click',closePublicPopup);
+      } else {
+        button.removeAttribute('href');
+        button.classList.add('site-popup-cta-disabled');
+      }
+      content.appendChild(button);
+    }
+    card.append(decor,close,content);
+    popupOverlay.appendChild(card);
+    popupOverlay.addEventListener('click',event=>{if(event.target===popupOverlay)closePublicPopup();});
+    document.body.appendChild(popupOverlay);
+    const escHandler=event=>{if(event.key==='Escape'){closePublicPopup();document.removeEventListener('keydown',escHandler);}};
+    document.addEventListener('keydown',escHandler);
+    close.focus({preventScroll:true});
+    markPopupShown(ad.id);
+  };
+
+  const schedulePublicPopup = (force = false) => {
+    const page = getActivePopupPage();
+    if (!force && page === popupLastPage) return;
+    popupLastPage = page;
+    clearTimeout(popupTimer);
+    if (popupOverlay) return;
+    const candidates = publicPopupAds.filter(ad =>
+      ad.enabled === true &&
+      Array.isArray(ad.pages) &&
+      (ad.pages.includes('*') || ad.pages.includes(page)) &&
+      !popupWasShown(ad.id)
+    );
+    const ad = candidates[0];
+    if (!ad) return;
+    const delay = Math.max(0,Math.min(60,Number(ad.delaySeconds)||0))*1000;
+    popupTimer = setTimeout(()=>{
+      if(getActivePopupPage()!==page || popupWasShown(ad.id) || popupOverlay)return;
+      showPublicPopup(ad);
+    },delay);
+  };
+
+  const popupStyle = document.createElement('style');
+  popupStyle.textContent = \`
+    .site-popup-overlay{position:fixed;inset:0;z-index:10050;background:rgba(5,17,30,.78);backdrop-filter:blur(5px);display:grid;place-items:center;padding:18px;animation:sitePopupFade .22s ease-out}
+    .site-popup-card{position:relative;isolation:isolate;width:min(560px,100%);max-height:min(90vh,820px);overflow:auto;border-radius:25px;padding:32px 28px;display:grid;place-items:center;box-shadow:0 28px 90px rgba(0,0,0,.42);animation:sitePopupRise .28s ease-out}
+    .site-popup-content{position:relative;z-index:2;width:100%;display:grid;justify-items:center;gap:14px;text-align:center}
+    .site-popup-image{max-width:100%;width:auto;height:auto;max-height:280px;object-fit:contain}
+    .site-popup-content h2{font-family:Heebo,sans-serif;font-weight:900;font-size:clamp(23px,5vw,34px);line-height:1.2;margin:0}
+    .site-popup-content p{font-family:Assistant,sans-serif;font-size:16px;line-height:1.8;white-space:pre-wrap;margin:0;max-width:38em}
+    .site-popup-cta{display:inline-flex;align-items:center;justify-content:center;background:#C59B27;color:#0F233A!important;border-radius:999px;padding:11px 25px;font-family:Heebo,sans-serif;font-weight:800;font-size:14px;text-decoration:none!important;margin-top:4px;transition:transform .18s,filter .18s}
+    .site-popup-cta:hover{transform:translateY(-2px);filter:brightness(1.05)}
+    .popup-bg-cream .site-popup-cta,.popup-bg-pearl .site-popup-cta,.popup-bg-sand .site-popup-cta{background:#1B3B5F;color:#fff!important}
+    .site-popup-cta-disabled{opacity:.5;pointer-events:none}
+    .site-popup-close{position:absolute;z-index:5;left:13px;top:12px;width:36px;height:36px;border:1px solid currentColor;border-radius:50%;background:rgba(255,255,255,.18);color:inherit;font-size:28px;line-height:1;cursor:pointer}
+    .site-popup-decor{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none}
+    .site-popup-decor-logo{position:absolute;top:18px;right:18px;width:118px;max-height:42px;object-fit:contain;opacity:.2;filter:brightness(0) invert(1)}
+    .site-popup-decor-rings:before,.site-popup-decor-rings:after{content:"";position:absolute;width:190px;height:190px;border:2px solid rgba(229,199,107,.34);border-radius:50%;right:-72px;bottom:-76px}
+    .site-popup-decor-rings:after{width:145px;height:145px;right:-49px;bottom:-53px}
+    .site-popup-decor-goldline:before{content:"";position:absolute;width:70%;height:2px;background:#E5C76B;bottom:28px;right:0;opacity:.75}
+    .site-popup-decor-dots{position:absolute;left:25px;bottom:24px;width:72px;height:20px;background:radial-gradient(circle,#E5C76B 2px,transparent 3px) 0 0/16px 16px}
+    .site-popup-decor-orbit:before,.site-popup-decor-orbit:after{content:"";position:absolute;width:160px;height:160px;border:2px solid rgba(229,199,107,.34);border-radius:50%;left:-70px;top:-65px}
+    .site-popup-decor-orbit:after{width:110px;height:110px;left:-45px;top:-40px}
+    .popup-bg-cream .site-popup-decor-logo,.popup-bg-pearl .site-popup-decor-logo,.popup-bg-sand .site-popup-decor-logo{filter:none;opacity:.12}
+    .popup-bg-cream .site-popup-decor-rings:before,.popup-bg-cream .site-popup-decor-rings:after,.popup-bg-pearl .site-popup-decor-rings:before,.popup-bg-pearl .site-popup-decor-rings:after,.popup-bg-sand .site-popup-decor-rings:before,.popup-bg-sand .site-popup-decor-rings:after{border-color:rgba(27,59,95,.18)}
+    @keyframes sitePopupFade{from{opacity:0}to{opacity:1}}
+    @keyframes sitePopupRise{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+    @media(max-width:520px){.site-popup-card{padding:28px 18px;border-radius:18px;max-height:92vh}.site-popup-content p{font-size:14px}.site-popup-image{max-height:220px}}
+    @media(prefers-reduced-motion:reduce){.site-popup-overlay,.site-popup-card{animation:none}}
+  \`;
+  document.head.appendChild(popupStyle);
+
+  F.onSnapshot(F.query(F.collection(db,'site_popups'),F.where('enabled','==',true)),snapshot=>{
+    publicPopupAds=snapshot.docs.map(doc=>({id:doc.id,...doc.data()}))
+      .filter(ad=>ad.id && Array.isArray(ad.pages) && popupSafeImage(ad.imageDataUrl) && popupBgStyles[ad.background])
+      .sort((a,b)=>(a.createdAt?.seconds||0)-(b.createdAt?.seconds||0));
+    popupLastPage='';
+    schedulePublicPopup(true);
+  },error=>console.warn('Could not load public popup ads.',error));
+
+  const pageNodes=[...document.querySelectorAll('.page-view')];
+  if(pageNodes.length){
+    const popupPageObserver=new MutationObserver(()=>schedulePublicPopup());
+    pageNodes.forEach(node=>popupPageObserver.observe(node,{attributes:true,attributeFilter:['class']}));
+  }
+  document.addEventListener('click',event=>{
+    if(event.target.closest('[data-nav]'))setTimeout(()=>schedulePublicPopup(),80);
+  });
+  schedulePublicPopup(true);
+
   const login = () => A.signInWithPopup(auth, new A.GoogleAuthProvider());
 
   let seen = false;
