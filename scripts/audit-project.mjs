@@ -55,6 +55,10 @@ ok(crm.includes("F.collection(db,'site_popups')")&&crm.includes("data-popup-acti
 ok(auth.includes("F.where('enabled','==',true)")&&auth.includes('schedulePublicPopup')&&auth.includes('sessionStorage.getItem'), 'Public site displays enabled popups on selected pages after delay, once per session');
 ok(rules.includes('match /site_popups/{popupId}')&&rules.includes('resource.data.enabled == true')&&rules.includes('allow create, update: if manager()'),'Popup campaign data is public-read only when active and manager-write only');
 
+ok(site.includes('id="home360Button"')&&site.includes('home360SoftAttention')&&site.includes('1s ease-in-out 1 both'),'Homepage 360 button uses a single gentle one-second attention animation');
+ok(site.includes('}, 7000)')&&site.includes('home360-soft-attention-seen')&&site.includes("sessionStorage.setItem(seenKey, '1')"),'Homepage 360 attention runs once after seven seconds per browser session');
+ok(site.includes("prefers-reduced-motion: reduce")&&site.includes("document.visibilityState !== 'visible'"),'Homepage 360 attention respects reduced-motion and waits for a visible homepage');
+
 console.log('PROJECT AUDIT');
 console.log('PASS ('+passed.length+')');
 for(const x of passed)console.log('  ✓ '+x);
