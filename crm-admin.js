@@ -1,1 +1,241 @@
-// CRM implementation is committed in the following update.
+import { config, MANAGERS } from './firebase-config.js';
+
+const CDN = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const [{initializeApp}, A, F] = await Promise.all([
+  import(CDN+'firebase-app.js'), import(CDN+'firebase-auth.js'), import(CDN+'firebase-firestore.js')
+]);
+const app = initializeApp(config), auth = A.getAuth(app), db = F.getFirestore(app);
+const $ = id => document.getElementById(id);
+const state = {user:null,admin:false,manager:false,inbox:[],leads:[],team:[],view:'dashboard',selected:null,selectedType:null,prefs:{},unsubs:[],toastTimer:null,whatsapp:false};
+const statuses = {new:'חדש',contacted:'נוצר קשר',waiting_docs:'ממתין למסמכים',docs_received:'מסמכים התקבלו',review:'בדיקת תיק',offer:'הצעה נשלחה',waiting_client:'ממתין להחלטת לקוח',bank_process:'בתהליך מול הבנק',done:'הושלם',closed:'נסגר / לא רלוונטי'};
+const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const manager = email => MANAGERS.some(x=>x.toLowerCase()===(email||'').toLowerCase());
+const date = v => { if(!v)return null; const d=v?.toDate?v.toDate():new Date(v); return isNaN(d.getTime())?null:d; };
+const dateText = v => date(v)?.toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'}) || 'טרם עודכן';
+const dayText = v => date(v)?.toLocaleDateString('he-IL') || 'ללא תאריך';
+const toast = msg => { $('toast').textContent=msg; $('toast').classList.remove('hidden'); clearTimeout(state.toastTimer); state.toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),3800); };
+const fail = (msg,e) => { console.error(msg,e); toast(msg+(e?.message?' '+e.message:'')); };
+const norm = x => ({name:x.fullName||x.name||'פנייה ללא שם',phone:x.phone||'',email:x.customerEmail||x.email||'',topic:x.topic||'לא צוין',bank:x.bank||'לא צוין',notes:x.notes||'',details:x.details||''});
+const openStatus = x => !['done','closed'].includes(x.status||'new');
+const overdue = x => {const d=date(x.followUpAt);return !!d&&openStatus(x)&&d<new Date(new Date().setHours(0,0,0,0));};
+const today = x => {const d=date(x.followUpAt),n=new Date();return !!d&&openStatus(x)&&d.toDateString()===n.toDateString();};
+const stamp = () => F.serverTimestamp();
+const ref = (col,id) => F.doc(db,col,id);
+const getRow = (type,id) => (type==='inbox'?state.inbox:state.leads).find(x=>x.id===id);
+function showLogin(error=''){ $('loginScreen').classList.remove('hidden');$('app').classList.add('hidden');$('loginError').textContent=error; }
+function showApp(){ $('loginScreen').classList.add('hidden');$('app').classList.remove('hidden');$('currentUser').textContent=state.user?.email||'';$('dateLabel').textContent=new Date().toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }
+function stop(){state.unsubs.forEach(fn=>fn());state.unsubs=[];}
+function setView(view){
+  if(['team','site'].includes(view)&&!state.manager){toast('המסך זמין למנהלי־על בלבד.');return;}
+  state.view=view;
+  const ids={dashboard:'dashboardView',inbox:'listView',leads:'listView',tasks:'tasksView',archive:'archiveView',trash:'trashView',team:'teamView',personal:'personalView',site:'siteView'};
+  Object.values(ids).forEach(id=>$(id).classList.add('hidden'));
+  $(ids[view]).classList.remove('hidden');
+  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
+  if(view==='inbox'||view==='leads'){$('listHeading').textContent=view==='inbox'?'תיבת פניות':'רשימת לידים';$('listSub').textContent=view==='inbox'?'פניות חדשות שהתקבלו מהאתר.':'תיקים שנשמרו ומנוהלים במערכת.';$('listCaption').textContent=view==='inbox'?'פניות שהתקבלו':'לקוחות שנשמרו כלידים';$('filterStatus').classList.toggle('hidden',view==='inbox');$('filterOwner').classList.toggle('hidden',view==='inbox');$('filterPriority').classList.toggle('hidden',view==='inbox');renderList();}
+  if(view==='dashboard')renderDashboard();
+  if(view==='tasks')renderTasks();
+  if(view==='archive')renderArchive();
+  if(view==='trash')renderTrash();
+  if(view==='team')renderTeam();
+  if(view==='personal')loadPrefsToForm();
+  if(view==='site')paintSiteSetting();
+}
+function activeRows(){return state.view==='inbox'?state.inbox.filter(x=>!x.savedLeadId&&!x.archivedAt&&!x.deletedAt):state.leads.filter(x=>!x.archivedAt&&!x.deletedAt);}
+function filteredRows(){
+ let rows=activeRows(),q=$('search').value.trim().toLowerCase(),s=$('filterStatus').value,o=$('filterOwner').value,p=$('filterPriority').value;
+ if(state.view==='leads'){if(s)rows=rows.filter(x=>(x.status||'new')===s);if(o)rows=rows.filter(x=>(x.assignedTo||'')===o);if(p)rows=rows.filter(x=>(x.priority||'normal')===p);}
+ if(state.view==='tasks'){rows=rows.filter(x=>openStatus(x)&&x.followUpAt);}
+ return rows.filter(x=>{const d=norm(x);return !q||[d.name,d.phone,d.email,d.topic,d.bank,d.notes,d.details,x.nextAction,x.assignedTo].join(' ').toLowerCase().includes(q);});
+}
+function fillFilters(){
+ const owners=[...new Set([...state.leads.map(x=>x.assignedTo),...MANAGERS,...state.team.map(x=>x.id)].filter(Boolean))];
+ $('filterOwner').innerHTML='<option value="">כל האחראים</option>'+owners.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+ $('taskOwner').innerHTML='<option value="">כל האחראים</option>'+owners.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');
+ $('filterStatus').innerHTML='<option value="">כל הסטטוסים</option>'+Object.entries(statuses).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('');
+}
+function renderMetrics(){
+ const inbox=state.inbox.filter(x=>!x.savedLeadId&&!x.archivedAt&&!x.deletedAt);
+ const leads=state.leads.filter(x=>!x.archivedAt&&!x.deletedAt&&openStatus(x));
+ $('mInbox').textContent=inbox.length;$('mLeads').textContent=leads.length;$('mToday').textContent=leads.filter(today).length;$('mOverdue').textContent=leads.filter(overdue).length;$('mUnassigned').textContent=leads.filter(x=>!x.assignedTo).length;
+}
+function renderList(){
+ const rows=filteredRows().sort((a,b)=>(date(b.createdAt||b.updatedAt)?.getTime()||0)-(date(a.createdAt||a.updatedAt)?.getTime()||0));
+ $('listCount').textContent=rows.length;
+ $('items').innerHTML=rows.length?rows.map(x=>{
+  const d=norm(x),type=state.view==='inbox'?'inbox':'lead',sel=state.selected?.id===x.id&&state.selectedType===type;
+  const badge=type==='inbox'?'<span class="chip">פנייה חדשה</span>':'<span class="chip">'+esc(statuses[x.status||'new'])+'</span>';
+  return '<article class="item '+(sel?'selected':'')+'" data-open="'+type+'" data-id="'+esc(x.id)+'"><div class="itemtop"><div><div class="itemname">'+esc(d.name)+'</div><div class="meta">'+esc(d.phone)+' · '+esc(d.email)+'</div></div>'+badge+'</div><div class="excerpt">'+esc(d.topic)+(d.bank&&d.bank!=='לא צוין'?' · '+esc(d.bank):'')+'</div>'+(x.followUpAt?'<div class="meta '+(overdue(x)?'':'')+'">מעקב: '+esc(dayText(x.followUpAt))+'</div>':'')+'<div class="chips">'+(x.priority==='high'?'<span class="chip goldchip">עדיפות גבוהה</span>':'')+(x.assignedTo?'<span class="chip">'+esc(x.assignedTo)+'</span>':'')+'</div></article>';
+ }).join(''):'<div class="empty"><div><h3>אין רשומות להצגה</h3><p>לא נמצאו פריטים התואמים לחיפוש או לסינון.</p></div></div>';
+}
+function info(label,value){return '<div class="infocell"><div class="infolabel">'+label+'</div><div class="infovalue">'+esc(value||'לא צוין')+'</div></div>';}
+async function renderDetail(type,id){
+ const row=getRow(type,id);if(!row){$('detail').innerHTML='<div class="empty"><div><h3>הרשומה אינה זמינה</h3><p>ייתכן שהנתונים השתנו. רעננו את הרשימה.</p></div></div>';return;}
+ state.selected=row;state.selectedType=type;
+ const d=norm(row);
+ if(type==='inbox'){
+  $('detail').innerHTML='<div class="detailtitle"><div><h2>'+esc(d.name)+'</h2><p>פנייה שהתקבלה · '+esc(dateText(row.createdAt))+'</p></div><span class="chip">פנייה חדשה</span></div><div class="section"><h3>פרטי הפנייה</h3><div class="infogrid">'+info('טלפון',d.phone)+info('דוא״ל',d.email)+info('נושא',d.topic)+info('בנק',d.bank)+'</div><p>'+esc(d.notes||d.details||'לא נוספה הערה.')+'</p></div><div class="section"><h3>פעולות</h3><div class="actions"><button class="btn gold" data-action="save-lead" data-id="'+esc(id)+'">שמירה כליד</button><button class="btn soft" data-action="archive" data-type="inbox" data-id="'+esc(id)+'">העברה לארכיון</button><button class="btn danger" data-action="trash" data-type="inbox" data-id="'+esc(id)+'">העברה לאשפה</button></div><p class="meta">שמירה כליד יוצרת תיק לקוח אחד ומקשרת אותו לפנייה המקורית.</p></div>';
+  return;
+ }
+ let acts=[];
+ try{const snap=await F.getDocs(F.query(F.collection(db,'crm_leads',id,'activities')));acts=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(date(b.createdAt)?.getTime()||0)-(date(a.createdAt)?.getTime()||0));}catch(e){console.warn('activity read failed',e);}
+ const owners=[...new Set([...MANAGERS,...state.team.map(x=>x.id),state.user.email,row.assignedTo].filter(Boolean))];
+ const ownerOptions='<option value="">לא הוקצה</option>'+owners.map(x=>'<option value="'+esc(x)+'" '+(row.assignedTo===x?'selected':'')+'>'+esc(x)+'</option>').join('');
+ $('detail').innerHTML='<div class="detailtitle"><div><h2>'+esc(d.name)+'</h2><p>תיק לקוח · נוצר '+esc(dateText(row.createdAt))+'</p></div><span class="chip">'+esc(statuses[row.status||'new'])+'</span></div>'+
+ '<div class="section"><h3>פרטי הלקוח</h3><div class="infogrid">'+info('טלפון',d.phone)+info('דוא״ל',d.email)+info('בנק',d.bank)+info('נושא',d.topic)+'</div><div class="actions" style="margin-top:12px"><a class="btn soft" href="tel:'+esc(d.phone.replace(/[^+0-9]/g,''))+'">התקשרות</a><button class="btn line" data-action="email" data-id="'+esc(id)+'">הכנת מייל ללקוח</button></div></div>'+
+ '<div class="section"><h3>ניהול התיק</h3><div class="formgrid"><label class="field">סטטוס<select id="editStatus" class="control">'+Object.entries(statuses).map(([k,v])=>'<option value="'+k+'" '+((row.status||'new')===k?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="field">אחראי<select id="editOwner" class="control">'+ownerOptions+'</select></label><label class="field">עדיפות<select id="editPriority" class="control"><option value="normal" '+((row.priority||'normal')==='normal'?'selected':'')+'>רגילה</option><option value="high" '+(row.priority==='high'?'selected':'')+'>גבוהה</option><option value="low" '+(row.priority==='low'?'selected':'')+'>נמוכה</option></select></label><label class="field">תאריך מעקב<input id="editDate" type="date" class="control" value="'+esc(toInput(row.followUpAt))+'"></label><label class="field wide">הפעולה הבאה<input id="editNext" class="control" value="'+esc(row.nextAction||'')+'" placeholder="לדוגמה: להתקשר ולבקש דוח יתרות"></label><label class="field wide">סיכום שיחה / הערה<textarea id="editNote" class="control" placeholder="מה סוכם ומה השלב הבא?"></textarea></label></div><div class="actions" style="margin-top:12px"><button class="btn primary" data-action="save-lead-fields" data-id="'+esc(id)+'">שמירת שינויים</button><button class="btn soft" data-action="email-thanks" data-id="'+esc(id)+'">מייל תודה</button><button class="btn soft" data-action="email-balance" data-id="'+esc(id)+'">בקשת דוח יתרות</button></div></div>'+
+ '<div class="section"><h3>היסטוריית טיפול</h3><div class="timeline">'+(acts.length?acts.map(a=>'<div class="event"><strong>'+esc(a.message||a.type||'פעילות')+'</strong><small>'+esc(a.actorEmail||'')+' · '+esc(dateText(a.createdAt))+'</small>'+(a.note?'<p>'+esc(a.note)+'</p>':'')+'</div>').join(''):'<p class="meta">עדיין לא תועדו פעולות בתיק.</p>')+'</div></div>'+
+ '<div class="section"><h3>פעולות נוספות</h3><div class="actions"><button class="btn soft" data-action="archive" data-type="lead" data-id="'+esc(id)+'">העברה לארכיון</button><button class="btn danger" data-action="trash" data-type="lead" data-id="'+esc(id)+'">העברה לאשפה</button></div></div>';
+}
+function toInput(v){const d=date(v);if(!d)return '';const z=new Date(d.getTime()-d.getTimezoneOffset()*60000);return z.toISOString().slice(0,10);}
+function renderDashboard(){
+ renderMetrics();
+ const tasks=state.leads.filter(x=>!x.archivedAt&&!x.deletedAt&&openStatus(x)&&x.followUpAt).sort((a,b)=>(date(a.followUpAt)?.getTime()||Infinity)-(date(b.followUpAt)?.getTime()||Infinity)).slice(0,6);
+ $('dashTasks').innerHTML=tasks.length?tasks.map(x=>'<div class="event"><strong>'+esc(norm(x).name)+'</strong><small>'+esc(dayText(x.followUpAt))+' · '+esc(x.nextAction||'מעקב לקוח')+'</small></div>').join(''):'<p class="meta">אין כרגע משימות מתוזמנות.</p>';
+ const inbox=state.inbox.filter(x=>!x.savedLeadId&&!x.archivedAt&&!x.deletedAt).slice(0,6);
+ $('dashInbox').innerHTML=inbox.length?inbox.map(x=>'<div class="event"><strong>'+esc(norm(x).name)+'</strong><small>'+esc(dateText(x.createdAt))+' · '+esc(norm(x).topic)+'</small><button class="btn line small" data-open="inbox" data-id="'+esc(x.id)+'">פתיחת פנייה</button></div>').join(''):'<p class="meta">אין פניות חדשות.</p>';
+}
+function renderTasks(){
+ const owner=$('taskOwner').value,rows=state.leads.filter(x=>!x.archivedAt&&!x.deletedAt&&openStatus(x)&&(!owner||x.assignedTo===owner)).sort((a,b)=>(date(a.followUpAt)?.getTime()||Infinity)-(date(b.followUpAt)?.getTime()||Infinity));
+ $('tasksList').innerHTML=rows.length?'<table><thead><tr><th>לקוח</th><th>מועד</th><th>פעולה הבאה</th><th>אחראי</th><th>סטטוס</th><th></th></tr></thead><tbody>'+rows.map(x=>'<tr><td><strong>'+esc(norm(x).name)+'</strong><div class="meta">'+esc(norm(x).phone)+'</div></td><td>'+esc(dayText(x.followUpAt))+(overdue(x)?' <span class="chip red">באיחור</span>':'')+(today(x)?' <span class="chip goldchip">היום</span>':'')+'</td><td>'+esc(x.nextAction||'לא הוגדרה פעולה')+'</td><td>'+esc(x.assignedTo||'לא הוקצה')+'</td><td>'+esc(statuses[x.status||'new'])+'</td><td><button class="btn line small" data-open="lead" data-id="'+esc(x.id)+'">פתיחת תיק</button></td></tr>').join('')+'</tbody></table>':'<div class="empty"><div><h3>אין משימות פתוחות</h3><p>כאשר יוגדר תאריך מעקב בתיק לקוח, הוא יופיע כאן.</p></div></div>';
+}
+function rowsTable(rows,type){
+ return rows.length?'<table><thead><tr><th>שם</th><th>פרטי קשר</th><th>סוג</th><th>מועד העברה</th><th>פעולות</th></tr></thead><tbody>'+rows.map(x=>'<tr><td><strong>'+esc(norm(x).name)+'</strong></td><td>'+esc(norm(x).phone)+'<div class="meta">'+esc(norm(x).email)+'</div></td><td>'+ (type==='trash'?'באשפה':'בארכיון')+'</td><td>'+esc(dateText(type==='trash'?x.deletedAt:x.archivedAt))+'</td><td><button class="btn soft small" data-action="restore" data-type="'+esc(x._collection)+'" data-id="'+esc(x.id)+'">שחזור</button></td></tr>').join('')+'</tbody></table>':'<div class="empty"><div><h3>אין פריטים כאן</h3><p>הרשומות שיועברו לכאן יופיעו ברשימה.</p></div></div>';
+}
+function renderArchive(){const rows=[...state.inbox.filter(x=>x.archivedAt&&!x.deletedAt).map(x=>({...x,_collection:'leads'})),...state.leads.filter(x=>x.archivedAt&&!x.deletedAt).map(x=>({...x,_collection:'crm_leads'}))];$('archiveList').innerHTML=rowsTable(rows,'archive');}
+function renderTrash(){const rows=[...state.inbox.filter(x=>x.deletedAt).map(x=>({...x,_collection:'leads'})),...state.leads.filter(x=>x.deletedAt).map(x=>({...x,_collection:'crm_leads'}))];$('trashList').innerHTML=rowsTable(rows,'trash');}
+function renderTeam(){
+ const fixed=MANAGERS.map(e=>'<div class="setting"><span><strong dir="ltr">'+esc(e)+'</strong><small>מנהל־על קבוע</small></span><span class="chip green">מנהל־על</span></div>').join('');
+ const added=state.team.filter(x=>!manager(x.id)).map(x=>'<div class="setting"><span><strong dir="ltr">'+esc(x.id)+'</strong><small>משתמש מורשה</small></span><button class="btn danger small" data-action="remove-team" data-email="'+esc(x.id)+'">הסרה</button></div>').join('');
+ $('teamList').innerHTML=fixed+added;
+}
+function defaultPrefs(){return {home:'dashboard',density:'comfortable',list:'cards',notifyNew:true,notifyToday:true,notifyOverdue:true,reminder:'08:30',signatureName:'',signatureRole:'יועץ משכנתאות',signaturePhone:'',template:'thanks',confirm:true,text:'normal',contrast:'normal'};}
+function loadPrefsToForm(){
+ const p={...defaultPrefs(),...state.prefs};
+ const fields={prefHome:'home',prefDensity:'density',prefList:'list',prefNew:'notifyNew',prefToday:'notifyToday',prefOverdue:'notifyOverdue',prefReminder:'reminder',prefSignatureName:'signatureName',prefSignatureRole:'signatureRole',prefSignaturePhone:'signaturePhone',prefTemplate:'template',prefConfirm:'confirm',prefText:'text',prefContrast:'contrast'};
+ for(const [id,key] of Object.entries(fields)){const el=$(id);if(el.type==='checkbox')el.checked=!!p[key];else el.value=p[key]??'';}
+ $('prefStatus').classList.add('hidden');
+}
+async function savePrefs(){
+ const p={home:$('prefHome').value,density:$('prefDensity').value,list:$('prefList').value,notifyNew:$('prefNew').checked,notifyToday:$('prefToday').checked,notifyOverdue:$('prefOverdue').checked,reminder:$('prefReminder').value,signatureName:$('prefSignatureName').value.trim(),signatureRole:$('prefSignatureRole').value.trim(),signaturePhone:$('prefSignaturePhone').value.trim(),template:$('prefTemplate').value,confirm:$('prefConfirm').checked,text:$('prefText').value,contrast:$('prefContrast').value,updatedAt:stamp()};
+ try{await F.setDoc(ref('user_settings',state.user.uid),p,{merge:true});state.prefs=p;applyPrefs();$('prefStatus').textContent='ההעדפות נשמרו בהצלחה בחשבון שלך.';$('prefStatus').classList.remove('hidden');toast('ההעדפות נשמרו.');}catch(e){fail('לא ניתן לשמור העדפות. ייתכן שכללי Firestore החדשים עדיין לא פורסמו.',e);}
+}
+function applyPrefs(){
+ document.body.classList.toggle('compact',state.prefs.density==='compact');
+ document.body.classList.toggle('large-text',state.prefs.text==='large');
+ document.body.classList.toggle('high-contrast',state.prefs.contrast==='high');
+}
+function paintSiteSetting(){ $('siteWhatsapp').checked=state.whatsapp;$('siteStatus').textContent=state.whatsapp?'פעיל — כפתורי WhatsApp מוצגים באתר':'כבוי — כפתורי WhatsApp מוסתרים';}
+async function addActivity(id,message,type='note',note=''){
+ const batch=F.writeBatch(db),leadRef=ref('crm_leads',id),activityRef=F.doc(F.collection(db,'crm_leads',id,'activities'));
+ batch.set(activityRef,{message,type,note,actorEmail:state.user.email,createdAt:stamp()});
+ batch.update(leadRef,{updatedAt:stamp(),lastActivityAt:stamp(),lastActivitySummary:message});
+ await batch.commit();
+}
+async function saveLead(id){
+ const inquiry=state.inbox.find(x=>x.id===id);if(!inquiry)throw new Error('הפנייה לא נמצאה.');
+ if(inquiry.savedLeadId){setView('leads');await renderDetail('lead',inquiry.savedLeadId);return;}
+ const leadId='inquiry-'+id.replace(/[^a-zA-Z0-9_-]/g,'_'),leadRef=ref('crm_leads',leadId),existing=await F.getDoc(leadRef);
+ const d=norm(inquiry),batch=F.writeBatch(db);
+ if(!existing.exists())batch.set(leadRef,{inquiryId:id,sourceInquiryId:id,fullName:d.name,phone:d.phone,customerEmail:d.email,topic:d.topic,bank:d.bank==='לא צוין'?'':d.bank,notes:d.notes,details:d.details,status:'new',priority:'normal',assignedTo:'',nextAction:'יצירת קשר ראשוני',createdAt:stamp(),updatedAt:stamp(),lastActivityAt:stamp(),lastActivitySummary:'התיק נוצר מפנייה באתר'});
+ batch.update(ref('leads',id),{savedLeadId:leadId,linkedLeadId:leadId,savedAt:stamp()});
+ await batch.commit();
+ if(!existing.exists())await addActivity(leadId,'נוצר תיק לקוח מפנייה באתר','created','פרטי הפנייה הועתקו לתיק הלקוח.');
+ toast('הפנייה נשמרה כליד ונקשרה לתיק הלקוח.');
+ setView('leads');await renderDetail('lead',leadId);
+}
+async function saveLeadFields(id){
+ const row=state.leads.find(x=>x.id===id);if(!row)throw new Error('תיק הלקוח לא נמצא.');
+ const status=$('editStatus').value,owner=$('editOwner').value,priority=$('editPriority').value,follow=$('editDate').value,next=$('editNext').value.trim(),note=$('editNote').value.trim();
+ const changes={status,assignedTo:owner,priority,followUpAt:follow?new Date(follow+'T12:00:00'):null,nextAction:next,updatedAt:stamp(),lastActivityAt:stamp(),lastActivitySummary:'פרטי הטיפול עודכנו'};
+ await F.updateDoc(ref('crm_leads',id),changes);
+ if(status!==(row.status||'new'))await addActivity(id,'סטטוס עודכן: '+(statuses[row.status||'new'])+' ← '+statuses[status],'status');
+ if(note)await addActivity(id,'נוסף תיעוד צוות','note',note);
+ toast('פרטי התיק נשמרו.');await renderDetail('lead',id);renderMetrics();
+}
+async function moveRecord(type,id,kind){
+ const row=getRow(type,id);if(!row)throw new Error('הרשומה לא נמצאה.');
+ const label=norm(row).name,action=kind==='trash'?'להעביר לאשפה':'להעביר לארכיון';
+ if((state.prefs.confirm??true)&&!confirm('האם '+action+' את הרשומה של '+label+'? ניתן לשחזר אותה בהמשך.'))return;
+ const collection=type==='inbox'?'leads':'crm_leads',data=kind==='trash'?{deletedAt:stamp(),deletedBy:state.user.email,deleteReason:'הועבר לאשפה מתוך מערכת הניהול',archivedAt:null}:{archivedAt:stamp(),archivedBy:state.user.email,archiveReason:'הועבר לארכיון מתוך מערכת הניהול'};
+ await F.updateDoc(ref(collection,id),{...data,updatedAt:stamp()});
+ toast(kind==='trash'?'הרשומה הועברה לאשפה.':'הרשומה הועברה לארכיון.');
+ state.selected=null;state.selectedType=null;
+ if(type==='lead'&&kind==='trash')try{await addActivity(id,'התיק הועבר לאשפה','trash');}catch(e){console.warn(e);}
+ renderMetrics();if(state.view==='archive')renderArchive();else if(state.view==='trash')renderTrash();else renderList();$('detail').innerHTML='<div class="empty"><div><h3>הרשומה הועברה</h3><p>אפשר לשחזר אותה דרך אזור '+(kind==='trash'?'האשפה':'הארכיון')+'.</p></div></div>';
+}
+async function restoreRecord(collection,id){
+ await F.updateDoc(ref(collection,id),{archivedAt:null,deletedAt:null,archivedBy:null,deletedBy:null,archiveReason:null,deleteReason:null,updatedAt:stamp()});
+ toast('הרשומה שוחזרה לרשימת העבודה.');renderArchive();renderTrash();renderMetrics();
+}
+function emailContent(row,kind){
+ const d=norm(row),name=d.name==='פנייה ללא שם'?'שלום רב':d.name;
+ const greeting='שלום '+name+',';
+ let subject=kind==='balance'?'בקשת דוח יתרות משכנתא':kind==='thanks'?'תודה על פנייתך ליצחק וולף':'עדכון בנוגע לפנייתך';
+ let body=kind==='balance'?greeting+'\nכדי שנוכל להמשיך בבדיקת המשכנתא, נשמח לקבל דוח יתרות עדכני מהבנק.\nלאחר קבלת הדוח נוכל לבחון את הנתונים ולחזור אליך עם המשך התהליך.\n\nבברכה,\n':kind==='thanks'?greeting+'\nתודה שפנית ליצחק וולף – ייעוץ וניהול משכנתאות.\nקיבלנו את פנייתך והיא נכנסה לבדיקה ראשונית. ניצור איתך קשר בהמשך.\n\nבברכה,\n':greeting+'\nרצינו לעדכן שאנו ממשיכים בטיפול בפנייתך. ניצור קשר בהמשך עם עדכון נוסף.\n\nבברכה,\n';
+ const p={...defaultPrefs(),...state.prefs};body+=(p.signatureName||'יצחק וולף')+'\n'+(p.signatureRole||'ייעוץ וניהול משכנתאות')+(p.signaturePhone?'\n'+p.signaturePhone:'');
+ return {subject,body,to:d.email};
+}
+async function copyMail(row,kind){
+ const m=emailContent(row,kind),logo=document.querySelector('.head .logo svg')?.outerHTML||'',html='<div dir="rtl" style="font-family:Arial,sans-serif;color:#1B3B5F;max-width:620px;line-height:1.8;text-align:right">'+logo+'<div style="border-right:4px solid #C59B27;padding:12px 18px;margin:18px 0">'+esc(m.body).replace(/\n/g,'<br>')+'</div></div>';
+ try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([m.body],{type:'text/plain'})})]);toast('המייל המעוצב הועתק. אפשר להדביק בג׳ימייל או באאוטלוק.');}
+ catch(e){await navigator.clipboard.writeText(m.body);toast('הועתק נוסח המייל כטקסט. הדפדפן לא אפשר העתקת עיצוב.');}
+}
+async function openEmail(id,kind){
+ const row=state.leads.find(x=>x.id===id);if(!row)throw new Error('תיק הלקוח לא נמצא.');
+ const m=emailContent(row,kind);
+ if(m.to){location.href='mailto:'+encodeURIComponent(m.to)+'?subject='+encodeURIComponent(m.subject)+'&body='+encodeURIComponent(m.body);}
+ else{await navigator.clipboard.writeText(m.subject+'\n\n'+m.body);toast('אין כתובת דוא״ל בתיק. הנוסח הועתק ללוח.');}
+ await addActivity(id,'הוכנה טיוטת מייל: '+m.subject,'email','המערכת פתחה טיוטה בתוכנת הדואר; יש ללחוץ שליחה בתוכנת הדואר.');
+}
+async function loadData(){
+ stop();
+ const user=state.user;
+ const adminSnap=manager(user.email)?null:await F.getDoc(ref('admins',user.email));
+ state.manager=manager(user.email);state.admin=state.manager||adminSnap?.exists();
+ if(!state.admin){showLogin('החשבון '+user.email+' אינו מורשה למערכת הניהול.');await A.signOut(auth);return;}
+ showApp();
+ document.querySelectorAll('[data-manager-only]').forEach(x=>x.classList.toggle('hidden',!state.manager));
+ state.unsubs.push(F.onSnapshot(F.collection(db,'leads'),s=>{state.inbox=s.docs.map(d=>({id:d.id,...d.data()}));refresh();},e=>fail('לא ניתן לטעון את תיבת הפניות. בדקו הרשאות וכללי אבטחה.',e)));
+ state.unsubs.push(F.onSnapshot(F.collection(db,'crm_leads'),s=>{state.leads=s.docs.map(d=>({id:d.id,...d.data()}));refresh();},e=>fail('לא ניתן לטעון את הלידים. בדקו הרשאות וכללי אבטחה.',e)));
+ state.unsubs.push(F.onSnapshot(ref('user_settings',user.uid),s=>{state.prefs=s.exists()?s.data():defaultPrefs();applyPrefs();if(state.view==='personal')loadPrefsToForm();},e=>fail('לא ניתן לטעון העדפות. יש לפרסם את כללי user_settings ב-Firebase.',e)));
+ if(state.manager)state.unsubs.push(F.onSnapshot(F.collection(db,'admins'),s=>{state.team=s.docs.map(d=>({id:d.id,...d.data()}));renderTeam();fillFilters();},e=>fail('לא ניתן לטעון את הצוות.',e)));
+ state.unsubs.push(F.onSnapshot(ref('site_settings','contact_channels'),s=>{state.whatsapp=s.exists()&&s.data().whatsappEnabled===true;paintSiteSetting();},e=>fail('לא ניתן לקרוא הגדרות אתר.',e)));
+ const p=state.prefs?.home||'dashboard';setView(p);
+}
+function refresh(){renderMetrics();fillFilters();if(state.view==='dashboard')renderDashboard();if(['inbox','leads'].includes(state.view))renderList();if(state.view==='tasks')renderTasks();if(state.view==='archive')renderArchive();if(state.view==='trash')renderTrash();}
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.go)));
+document.querySelectorAll('[data-metric]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.metric;setView(v==='inbox'?'inbox':v==='leads'||v==='unassigned'?'leads':'tasks');if(v==='overdue'){$('search').value='';$('filterStatus').value='';}if(v==='unassigned')$('filterOwner').value='';renderList();}));
+$('search').addEventListener('input',renderList);['filterStatus','filterOwner','filterPriority'].forEach(id=>$(id).addEventListener('change',renderList));$('taskOwner').addEventListener('change',renderTasks);
+document.addEventListener('click',async e=>{
+ const open=e.target.closest('[data-open]');if(open){const type=open.dataset.open,id=open.dataset.id;if(type==='inbox'||type==='lead'){if(type==='lead')setView('leads');else if(state.view!=='inbox')setView('inbox');await renderDetail(type,id);}return;}
+ const btn=e.target.closest('[data-action]');if(!btn)return;const {action,id,type}=btn.dataset;
+ try{
+  if(action==='save-lead')await saveLead(id);
+  if(action==='save-lead-fields')await saveLeadFields(id);
+  if(action==='archive'||action==='trash')await moveRecord(type,id,action);
+  if(action==='restore')await restoreRecord(type,id);
+  if(action==='email-thanks')await openEmail(id,'thanks');
+  if(action==='email-balance')await openEmail(id,'balance');
+  if(action==='email'){const row=state.leads.find(x=>x.id===id);if(row)await copyMail(row,state.prefs.template||'thanks');}
+  if(action==='remove-team'){const email=btn.dataset.email;if(!state.manager)throw new Error('אין הרשאה להסיר משתמשים.');if(confirm('להסיר את '+email+' מהמערכת?')){await F.deleteDoc(ref('admins',email));toast('הגישה הוסרה.');}}
+ }catch(err){fail('הפעולה לא הושלמה.',err);}
+});
+$('savePrefs').addEventListener('click',savePrefs);
+$('resetPrefs').addEventListener('click',()=>{if(!confirm('לאפס את ההעדפות האישיות לברירת המחדל?'))return;state.prefs=defaultPrefs();loadPrefsToForm();});
+$('siteWhatsapp').addEventListener('change',async e=>{
+ if(!state.manager){e.target.checked=state.whatsapp;return;}
+ const value=e.target.checked;e.target.disabled=true;
+ try{await F.setDoc(ref('site_settings','contact_channels'),{whatsappEnabled:value,updatedAt:stamp(),updatedBy:state.user.email},{merge:true});state.whatsapp=value;paintSiteSetting();toast(value?'כפתורי WhatsApp הופעלו.':'כפתורי WhatsApp הוסתרו באתר.');}
+ catch(err){e.target.checked=state.whatsapp;fail('לא ניתן לשמור הגדרת WhatsApp.',err);}finally{e.target.disabled=false;}
+});
+$('addTeam').addEventListener('click',async()=>{
+ if(!state.manager)return;const email=$('teamEmail').value.trim().toLowerCase();
+ if(!/^[^\\s@]+@gmail\\.com$/.test(email)){toast('יש להזין כתובת Gmail תקינה.');return;}
+ if(manager(email)){toast('החשבון כבר מוגדר כמנהל־על.');return;}
+ try{await F.setDoc(ref('admins',email),{addedBy:state.user.email,addedAt:stamp(),role:'staff'},{merge:true});$('teamEmail').value='';toast('איש הצוות נוסף.');}catch(e){fail('לא ניתן להוסיף איש צוות.',e);}
+});
+$('loginBtn').addEventListener('click',async()=>{try{await A.signInWithPopup(auth,new A.GoogleAuthProvider());}catch(e){showLogin('הכניסה לא הושלמה: '+e.message);}});
+$('logoutBtn').addEventListener('click',()=>A.signOut(auth));
+A.onAuthStateChanged(auth,user=>{state.user=user;if(!user){stop();showLogin();return;}loadData().catch(e=>showLogin('שגיאה בטעינת המערכת: '+e.message));});
