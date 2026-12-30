@@ -791,7 +791,7 @@
       document.body.appendChild(link);
       link.click();
       link.remove();
-      addActivity(id, 'נפתחה טיוטת מייל ללקוח', 'email_draft', 'נמען: ' + recipient + '\\nנושא: ' + subject + '\\nהטיוטה נפתחה בתוכנת הדואר; יש לוודא שלוחצים על שליחה.')
+      addActivity(id, 'נפתחה טיוטת מייל ללקוח', 'email_draft', 'נמען: ' + recipient + '\nנושא: ' + subject + '\nהטיוטה נפתחה בתוכנת הדואר; יש לוודא שלוחצים על שליחה.')
         .catch((err) => showError('הטיוטה נפתחה, אך לא הצלחנו לתעד את הפעולה: ' + err.message));
       showToast('נפתחה טיוטת מייל. המייל עדיין לא נשלח.');
     }
@@ -803,7 +803,7 @@
       if (!recipient) throw new Error('לא הוזנה כתובת דוא"ל ללקוח.');
       if (!subject) throw new Error('יש למלא נושא למייל.');
       if (!confirm('האם שלחתם בפועל את המייל אל ' + recipient + '?')) return;
-      await addActivity(id, 'מייל נשלח ידנית ללקוח', 'email_sent_manual', 'נמען: ' + recipient + '\\nנושא: ' + subject + '\\nהצוות אישר שהמייל נשלח מחוץ למערכת.');
+      await addActivity(id, 'מייל נשלח ידנית ללקוח', 'email_sent_manual', 'נמען: ' + recipient + '\nנושא: ' + subject + '\nהצוות אישר שהמייל נשלח מחוץ למערכת.');
       showToast('נרשם בתיק שהמייל נשלח ידנית.');
     }
     function toIntlPhone(phone) {
