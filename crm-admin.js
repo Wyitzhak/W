@@ -213,7 +213,14 @@ async function openEmail(id,kind){
 async function loadData(){
  stop();
  const user=state.user;
- const adminSnap=manager(user.email)?null:await F.getDoc(ref('admins',user.email.toLowerCase()));
+ let adminSnap=null;
+ if(!manager(user.email)){
+  try{
+   adminSnap=await F.getDoc(ref('admins',user.email.toLowerCase()));
+  }catch(error){
+   throw new Error('לא ניתן לקרוא את רשומת ההרשאה של חשבונך. יש לפרסם ב-Firebase את כללי האבטחה המעודכנים מקובץ firestore.rules שב-GitHub. '+error.message);
+  }
+ }
  state.manager=manager(user.email);state.admin=state.manager||!!adminSnap?.exists();state.role=state.manager?'super_admin':(adminSnap?.data()?.role||'staff');state.canEdit=state.role!=='viewer';state.teamAdmin=state.manager||state.role==='manager';
  if(!state.admin){showLogin('החשבון '+user.email+' אינו מורשה למערכת הניהול.');await A.signOut(auth);return;}
  showApp();
