@@ -47,6 +47,14 @@ ok(auth.includes("site_settings', 'public_content")&&auth.includes("applyPublicC
 ok(site.includes('id="siteHeroLine1"')&&site.includes('id="siteHeroLine2"')&&site.includes('id="siteHeroButtonText"'),'Hero copy can be updated without changing layout or branding');
 ok(rules.includes("settingId == 'contact_channels' || settingId == 'public_content'")&&rules.includes('allow create, update, delete: if manager()'),'Public content is readable by visitors but writable only by super-admins');
 
+ok(admin.includes('id="popupAdEditor"')&&admin.includes('id="popupPngFile"')&&admin.includes('id="popupPreviewOverlay"'),'Popup ad editor includes PNG upload and a full-screen preview');
+ok(admin.includes('value="m360"')&&admin.includes('value="calc"')&&admin.includes('value="contact"')&&admin.includes('id="popupDelay"'),'Popup ads support actual site pages and configurable display delay');
+ok(admin.includes('data-popup-bg="navy"')&&admin.includes('data-popup-bg="sand"')&&admin.includes('data-popup-element="logo"')&&admin.includes('data-popup-element="rings"'),'Popup editor includes approved background and brand-element catalogs');
+ok(crm.includes('async function savePopupAd')&&crm.includes('pngFileToDataUrl')&&crm.includes('popupPagesOverlap'),'Popup manager saves, validates PNG files and prevents overlapping active campaigns');
+ok(crm.includes("F.collection(db,'site_popups')")&&crm.includes("data-popup-action"),'Admin reads and manages popup campaigns in Firestore');
+ok(auth.includes("F.where('enabled','==',true)")&&auth.includes('schedulePublicPopup')&&auth.includes('sessionStorage.getItem'), 'Public site displays enabled popups on selected pages after delay, once per session');
+ok(rules.includes('match /site_popups/{popupId}')&&rules.includes('resource.data.enabled == true')&&rules.includes('allow create, update: if manager()'),'Popup campaign data is public-read only when active and manager-write only');
+
 console.log('PROJECT AUDIT');
 console.log('PASS ('+passed.length+')');
 for(const x of passed)console.log('  ✓ '+x);
