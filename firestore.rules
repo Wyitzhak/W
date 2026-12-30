@@ -23,7 +23,7 @@ service cloud.firestore {
     function admin() {
       return manager() || (
         teamMember() &&
-        get(/databases/$(database)/documents/admins/$(request.auth.token.email)).data.role != 'viewer'
+        get(/databases/$(database)/documents/admins/$(request.auth.token.email)).data.get('role', 'staff') != 'viewer'
       );
     }
 
