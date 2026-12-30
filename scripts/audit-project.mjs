@@ -60,6 +60,10 @@ ok(site.includes('offset: 0.20')&&site.includes('offset: 0.62')&&site.includes('
 ok(site.includes('setInterval(playDoubleHighlight, 5000)')&&site.includes('setTimeout(() => {'), 'Homepage 360 double-highlight repeats every five seconds after its initial delay');
 ok(site.includes("document.visibilityState === 'visible'")&&site.includes("home.classList.contains('active')")&&site.includes('stopAttention()'),'Homepage 360 attention only runs while the homepage is visible and cancels on leaving');
 
+ok(site.includes('home360SlowGradientSweep')&&site.includes('animation:home360SlowGradientSweep 14s linear infinite'),'Homepage 360 button has a very slow continuous gradient sheen');
+ok(site.includes('rgba(255,255,255,.22)')&&site.includes('opacity:.52')&&site.includes('skewX(-19deg)'),'Homepage 360 gradient sheen remains low-contrast and narrow');
+ok(site.includes('#home360Button::after{animation:none;display:none}')&&site.includes('prefers-reduced-motion:reduce'),'Homepage 360 gradient sheen respects reduced-motion');
+
 console.log('PROJECT AUDIT');
 console.log('PASS ('+passed.length+')');
 for(const x of passed)console.log('  ✓ '+x);
