@@ -74,6 +74,58 @@ async function start() {
     setWhatsAppEnabled(false);
   });
 
+  // Editable public copy and announcement banner. The public client can read this
+  // document; only authorized site managers can change it through Firestore rules.
+  const safePublicUrl = (value) => {
+    const url = String(value || '').trim();
+    return /^https:\/\//i.test(url) ||
+      /^tel:\+?[0-9().\-\s]+$/i.test(url) ||
+      /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/i.test(url);
+  };
+
+  const applyPublicContent = (data = {}) => {
+    const setText = (id, value, fallback) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = typeof value === 'string' && value.trim() ? value : fallback;
+    };
+    setText('siteHeroLine1', data.heroLine1, 'משכנתא זה תהליך,');
+    setText('siteHeroLine2', data.heroLine2, 'לא פעולה.');
+    setText('siteHeroButtonText', data.heroButtonText, 'הכירו את משכנתא 360');
+
+    const banner = document.getElementById('siteAnnouncement');
+    const title = document.getElementById('siteAnnouncementTitle');
+    const body = document.getElementById('siteAnnouncementText');
+    const button = document.getElementById('siteAnnouncementButton');
+    const enabled = data.announcementEnabled === true &&
+      String(data.announcementTitle || '').trim() &&
+      String(data.announcementText || '').trim();
+    if (banner) banner.classList.toggle('hidden', !enabled);
+    if (title) title.textContent = enabled ? String(data.announcementTitle).slice(0, 90) : '';
+    if (body) body.textContent = enabled ? String(data.announcementText).slice(0, 280) : '';
+    const label = String(data.announcementButtonText || '').trim().slice(0, 36);
+    const href = String(data.announcementButtonUrl || '').trim().slice(0, 300);
+    const showButton = !!enabled && !!label && safePublicUrl(href);
+    if (button) {
+      button.classList.toggle('hidden', !showButton);
+      if (showButton) {
+        button.textContent = label;
+        button.href = href;
+        button.target = /^https:\/\//i.test(href) ? '_blank' : '_self';
+      } else {
+        button.removeAttribute('href');
+        button.textContent = '';
+      }
+    }
+  };
+
+  applyPublicContent();
+  F.onSnapshot(F.doc(db, 'site_settings', 'public_content'), (snapshot) => {
+    applyPublicContent(snapshot.exists() ? snapshot.data() : {});
+  }, (error) => {
+    console.warn('Could not load public website content; original site copy remains active.', error);
+    applyPublicContent();
+  });
+
   const login = () => A.signInWithPopup(auth, new A.GoogleAuthProvider());
 
   let seen = false;
