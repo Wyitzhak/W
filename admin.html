@@ -20,7 +20,7 @@ header{position:sticky;top:0;z-index:20;padding:10px 16px;background:#faf8f5ed;b
 .compact .item{padding:8px 10px}.compact .items{gap:6px}.large-text{font-size:18px}.large-text .navbtn,.large-text .btn,.large-text .infovalue{font-size:16px}.high-contrast{--muted:#42576a;--line:#b9c4ce}.high-contrast .meta,.high-contrast .metric-note{color:#405366}
 @media(max-width:900px){.shell{grid-template-columns:1fr}.side{position:static;display:flex;overflow:auto;gap:4px;padding:7px}.navgroup{display:flex;gap:3px;margin:0;white-space:nowrap}.navtitle{display:none}.navbtn{width:auto;white-space:nowrap;padding:9px 11px}.bodygrid{grid-template-columns:1fr}.listpane{border-left:0;border-bottom:1px solid var(--line)}.items{max-height:400px}.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){header{padding:7px}.head{padding:7px 10px}.logo svg{width:145px}.user{display:none}.wrap{padding:10px}.welcome{padding:20px;align-items:flex-start;flex-direction:column}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metric{padding:12px}.metric-num{font-size:25px}.viewhead{padding:14px}.search{min-width:100%;width:100%}.tools{width:100%}.tools .control{flex:1}.detail{padding:13px}.infogrid,.formgrid,.cards{grid-template-columns:1fr}.wide{grid-column:auto}.itemtop{align-items:start}}
-</style></head>
+.site-preview{border:1px solid #dce2e7;border-radius:16px;overflow:hidden;background:#FAF8F5}.site-preview-banner{padding:13px 16px;background:#E5C76B;color:#0F233A;display:grid;gap:5px}.site-preview-banner strong{font:800 15px Heebo}.site-preview-banner span{font-size:13px;line-height:1.55}.site-preview-button{justify-self:start;background:#16304E;color:#fff;border-radius:999px;padding:6px 13px;font:700 11px Heebo}.site-preview-hero{background:linear-gradient(145deg,#1A314A,#0F233A);padding:24px 18px;color:white;display:grid;gap:7px}.site-preview-hero small{color:#E5C76B;font:700 11px Heebo}.site-preview-hero strong{font:900 clamp(20px,3vw,29px) Heebo;line-height:1.25}.site-preview-hero .gold-text{color:#E5C76B}.site-preview-cta{justify-self:start;border:1px solid #ffffff66;border-radius:999px;padding:7px 13px;font:700 12px Heebo}</style></head>
 <body>
 <section id="loginScreen" class="login"><div class="loginbox"><div class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="110 16 436 128"  style="direction:ltr" role="img" aria-label="יצחק וולף – ייעוץ וניהול משכנתאות">
   
@@ -65,7 +65,7 @@ header{position:sticky;top:0;z-index:20;padding:10px 16px;background:#faf8f5ed;b
 <div class="navgroup"><div class="navtitle">ניהול והגדרות</div>
 <button class="navbtn" data-view="team" data-team-admin><span class="navicon">♙</span>ניהול צוות</button>
 <button class="navbtn" data-view="personal"><span class="navicon">⚙</span>ההעדפות שלי</button>
-<button class="navbtn" data-view="site" data-manager-only><span class="navicon">◈</span>הגדרות האתר</button></div>
+<button class="navbtn" data-view="site" data-manager-only><span class="navicon">◈</span>ניהול האתר</button></div>
 </aside>
 <main class="main">
 <section id="dashboardView"><div class="viewhead"><div><h2>לוח הבקרה</h2><p>מה דורש טיפול עכשיו ומה מחכה להמשך.</p></div><button class="btn primary" data-go="inbox">פתיחת תיבת הפניות</button></div><div class="cards"><div class="card"><h3>משימות קרובות</h3><div id="dashTasks" class="timeline"></div></div><div class="card"><h3>פניות אחרונות</h3><div id="dashInbox" class="timeline"></div></div></div></section>
@@ -75,7 +75,43 @@ header{position:sticky;top:0;z-index:20;padding:10px 16px;background:#faf8f5ed;b
 <section id="trashView" class="hidden"><div class="viewhead"><div><h2>אשפה</h2><p>רשומות שהועברו לאשפה. ניתן לשחזר אותן.</p></div></div><div class="notice">מחיקה לצמיתות אינה מוצגת כאן עד שתוגדר פעולת שרת בטוחה שמוחקת גם את היסטוריית התיק ותתי־האוספים. כך לא נשאיר מידע יתום.</div><div id="trashList" class="tablewrap"></div></section>
 <section id="teamView" class="hidden"><div class="viewhead"><div><h2>ניהול צוות</h2><p>ניהול גישה למערכת. מנהלי־העל הקבועים אינם ניתנים להסרה.</p></div></div><div class="cards"><div class="card"><h3>הוספת איש צוות</h3><p>המשתמש יוכל להיכנס באמצעות כתובת Gmail שתאושר כאן.</p><div class="tools"><input id="teamEmail" class="control" type="email" dir="ltr" placeholder="name@gmail.com"><select id="teamRole" class="control"><option value="staff">מטפל – צפייה ועדכון</option><option value="viewer">צופה – צפייה בלבד</option><option value="manager">מנהל צוות – צפייה ועדכון</option></select><button id="addTeam" class="btn primary">הוספת משתמש</button></div></div><div class="card"><h3>אנשי צוות מורשים</h3><div id="teamList"></div></div></div></section>
 <section id="personalView" class="hidden"><div class="viewhead"><div><h2>ההעדפות שלי</h2><p>ההגדרות נשמרות לחשבון שלך ואינן משנות את סביבת העבודה של אחרים.</p></div><div class="tools"><button id="resetPrefs" class="btn line">איפוס ברירות מחדל</button><button id="savePrefs" class="btn primary">שמירת העדפות</button></div></div><div class="cards"><div class="card"><h3>תצוגת עבודה</h3><label class="field">מסך פתיחה<select id="prefHome" class="control"><option value="dashboard">לוח בקרה</option><option value="inbox">תיבת פניות</option><option value="leads">רשימת לידים</option><option value="tasks">מעקב ומשימות</option></select></label><label class="field">צפיפות תצוגה<select id="prefDensity" class="control"><option value="comfortable">מרווחת</option><option value="compact">קומפקטית</option></select></label><label class="field">תצוגת רשימות<select id="prefList" class="control"><option value="cards">כרטיסים</option><option value="table">טבלה</option></select></label></div><div class="card"><h3>התראות ותזכורות</h3><label class="setting"><span><strong>פניות חדשות בלוח הבקרה</strong><small>הצגת רשימת הפניות האחרונות</small></span><input id="prefNew" class="switch" type="checkbox" checked></label><label class="setting"><span><strong>משימות להיום בלוח הבקרה</strong><small>הצגת משימות שמועדן היום</small></span><input id="prefToday" class="switch" type="checkbox" checked></label><label class="setting"><span><strong>מעקבים באיחור בלוח הבקרה</strong><small>הצגת משימות שמועדן עבר</small></span><input id="prefOverdue" class="switch" type="checkbox" checked></label><label class="field">שעה מועדפת לתזכורת<input id="prefReminder" class="control" type="time" value="08:30"></label><p class="meta">ההגדרות שולטות בתצוגה בתוך לוח הבקרה. בשלב זה לא נשלחות התראות Push או הודעות דוא״ל אוטומטיות.</p></div><div class="card"><h3>העדפות דוא״ל</h3><label class="field">שם לחתימה<input id="prefSignatureName" class="control" placeholder="שם מלא"></label><label class="field">תפקיד<input id="prefSignatureRole" class="control" placeholder="יועץ משכנתאות"></label><label class="field">טלפון לחתימה<input id="prefSignaturePhone" class="control" dir="ltr"></label><label class="field">תבנית מייל מועדפת<select id="prefTemplate" class="control"><option value="thanks">תודה על הפנייה</option><option value="balance">בקשת דוח יתרות</option><option value="update">עדכון ללקוח</option></select></label><label class="setting"><span><strong>אישור לפני פעולות רגישות</strong><small>ארכוב, העברה לאשפה ושינויים חשובים</small></span><input id="prefConfirm" class="switch" type="checkbox" checked></label></div><div class="card"><h3>נגישות</h3><label class="field">גודל טקסט<select id="prefText" class="control"><option value="normal">רגיל</option><option value="large">גדול</option></select></label><label class="field">ניגודיות<select id="prefContrast" class="control"><option value="normal">רגילה</option><option value="high">גבוהה</option></select></label></div></div><p id="prefStatus" class="notice hidden"></p></section>
-<section id="siteView" class="hidden"><div class="viewhead"><div><h2>הגדרות האתר</h2><p>הגדרות ציבוריות שמשפיעות על כל המבקרים באתר.</p></div></div><div class="cards"><div class="card"><h3>ערוצי יצירת קשר</h3><label class="setting"><span><strong>כפתורי WhatsApp</strong><small>כיבוי מסתיר קישורים וכפתורים בכל אזורי האתר; טלפון, דוא״ל וטופס נשארים זמינים.</small></span><input id="siteWhatsapp" class="switch" type="checkbox"></label><div id="siteStatus" class="status">טוען הגדרה…</div></div><div class="card"><h3>הבהרה</h3><p>הגדרה זו משותפת לכל האתר ונשמרת ב־Firebase. רק מנהלי־העל יכולים לשנות אותה.</p><p>אין כאן מתגים לערוצים אחרים כל עוד לא קיימת להם התנהגות מחוברת באתר הציבורי.</p></div></div></section>
+<section id="siteView" class="hidden">
+ <div class="viewhead"><div><h2>ניהול האתר</h2><p>שליטה בתוכן שמופיע באתר הציבורי, בלי לערוך קוד ובלי לשנות את המיתוג הקיים.</p></div><div class="tools"><span id="siteContentStatus" class="status">טוען הגדרות…</span><button id="saveSiteContent" class="btn primary">שמירת ופרסום שינויים</button></div></div>
+ <div class="cards">
+  <div class="card">
+   <h3>ערוצי יצירת קשר</h3>
+   <label class="setting"><span><strong>כפתורי WhatsApp</strong><small>כיבוי מסתיר קישורים וכפתורים בכל אזורי האתר; טלפון, דוא״ל וטופס נשארים זמינים.</small></span><input id="siteWhatsapp" class="switch" type="checkbox"></label>
+   <div id="siteStatus" class="status">טוען הגדרה…</div>
+   <p class="meta">השינוי נשמר בנפרד מתוכן האתר ומתעדכן באתר הציבורי.</p>
+  </div>
+  <div class="card">
+   <h3>מודעה / הודעת אתר</h3>
+   <p>הציגו הודעה קצרה בראש האתר — למשל עדכון, הטבה או הודעה חשובה. אפשר לכבות אותה בכל רגע.</p>
+   <label class="setting"><span><strong>הצגת ההודעה באתר</strong><small>כשהמתג כבוי, ההודעה לא תוצג גם אם נשמר תוכן.</small></span><input id="siteAnnouncementEnabled" class="switch" type="checkbox"></label>
+   <label class="field">כותרת המודעה<input id="siteAnnouncementTitle" class="control" maxlength="90" placeholder="לדוגמה: בדיקה ראשונית ללא התחייבות"></label>
+   <label class="field">תוכן ההודעה<textarea id="siteAnnouncementText" class="control" maxlength="280" placeholder="כתבו הודעה קצרה וברורה למבקרים באתר"></textarea></label>
+   <label class="field">כיתוב הכפתור (לא חובה)<input id="siteAnnouncementButtonText" class="control" maxlength="36" placeholder="לפרטים נוספים"></label>
+   <label class="field">קישור הכפתור (לא חובה)<input id="siteAnnouncementButtonUrl" class="control" dir="ltr" maxlength="300" placeholder="https://example.com או tel:..."></label>
+   <p class="meta">קישורים מותרים: כתובת https, קישור טלפון או דוא״ל. המודעה מוצגת כרצועה בראש האתר, לא כחלון קופץ.</p>
+  </div>
+  <div class="card">
+   <h3>ניסוחים באזור הפתיחה</h3>
+   <p>עריכת הטקסטים הראשיים בלבד. המבנה, הצבעים, האנימציות והעיצוב המקורי נשארים ללא שינוי.</p>
+   <label class="field">שורת כותרת ראשונה<input id="siteHeroLine1" class="control" maxlength="70"></label>
+   <label class="field">שורת כותרת מודגשת<input id="siteHeroLine2" class="control" maxlength="70"></label>
+   <label class="field">כיתוב הכפתור הראשי<input id="siteHeroButtonText" class="control" maxlength="45"></label>
+  </div>
+  <div class="card">
+   <h3>תצוגה מקדימה</h3>
+   <p>כך ייראו ההודעה והניסוחים במבנה ובצבעים של האתר. התצוגה מתעדכנת תוך כדי עריכה ואינה מפרסמת דבר.</p>
+   <div id="sitePreview" class="site-preview" dir="rtl">
+    <div id="sitePreviewAnnouncement" class="site-preview-banner hidden"><strong id="sitePreviewTitle"></strong><span id="sitePreviewText"></span><span id="sitePreviewButton" class="site-preview-button hidden"></span></div>
+    <div class="site-preview-hero"><small>יצחק וולף · ייעוץ וניהול משכנתאות</small><strong id="sitePreviewLine1"></strong><strong id="sitePreviewLine2" class="gold-text"></strong><span id="sitePreviewHeroButton" class="site-preview-cta"></span></div>
+   </div>
+   <p class="meta">כדי שהשינויים יהיו גלויים לכולם, לחצו על „שמירת ופרסום שינויים”.</p>
+  </div>
+ </div>
+</section>
 </main></div></div></div>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 <script type="module" src="./crm-admin.js"></script>
