@@ -742,11 +742,11 @@
                     <option value="אחר / לא בטוח">אחר / לא בטוח</option></select></label>
 <button type="button" id="ncGo">בדיקה</button>
 <div id="ncResult" aria-live="polite" hidden><p id="ncText"></p><button type="button" id="ncLead">השאירו פרטים לבדיקה</button></div>
-<small>התוצאה היא הערכה ראשונית של מנוע חישוב לפי כללים מוגדרים ונתונים שהזנתם. היא אינה ייעוץ ואינה מבטיחה חיסכון. ביצוע מיחזור מתומחר בנפרד.</small>
+<small>הבדיקה היא אינדיקציה ראשונית בלבד ומניחה ריבית ממוצעת אחת לכל ההלוואה. היא אינה משקללת את כל מסלולי המשכנתא, הצמדות, שינויי ריבית ועמלות, ואינה ייעוץ או הבטחת חיסכון. ריבית הייחוס במחשבון היא 4.8% ויש לעדכן אותה ידנית מעת לעת לפי נתונים עדכניים. <a href="https://www.boi.org.il/information/interestrates/mortgage" target="_blank" rel="noopener noreferrer" class="underline">לנתוני הריבית באתר בנק ישראל</a>. ביצוע מיחזור מתומחר בנפרד.</small>
 </div></div></div>
 <script>
 (() => {
-  const REF = 4.8; // ריבית ייחוס (%) – יצחק מעדכן. קל"צ ממוצעת באוקטובר 2026: 4.81
+  const REF = 4.8; // רף ייחוס פנימי; יש לבדוק ולעדכן ידנית לפי נתוני שוק עדכניים.
   const MIN_LEFT = 8, MIN_BALANCE = 300000, GAP = 0.5;
   const $ = (id) => document.getElementById(id);
   let summary = '';
