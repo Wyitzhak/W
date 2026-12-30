@@ -363,15 +363,16 @@
 .wst.on text{opacity:1;fill:#E5C76B;font-weight:800}
 .wst.on .wpt{fill:#E5C76B;transform:scale(1.55)}
 .wst:focus-visible .wpt{stroke:#E5C76B;stroke-width:4}
-#heroYearCard{height:190px;min-height:190px;display:grid;grid-template-columns:minmax(0,1fr) 26px;align-items:stretch;gap:8px;direction:rtl}
+#heroYearCard{height:190px;min-height:190px;display:block;direction:rtl}
 .hero-year-copy-window{height:100%;min-width:0;overflow:hidden;position:relative;direction:rtl}
-.hero-year-copy-track{height:500%;width:100%;transform:translate3d(0,0,0);will-change:transform}
-.hero-year-entry{height:20%;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:2px 0;overflow:hidden}
+.hero-year-copy-track{height:500%;width:100%;position:relative;transform:translate3d(0,0,0);will-change:transform}
+.hero-year-copy-track:before{content:"";position:absolute;z-index:0;top:0;bottom:0;right:14px;width:1.5px;background:linear-gradient(180deg,rgba(229,199,107,.32),rgba(255,255,255,.62),rgba(229,199,107,.32));pointer-events:none}
+.hero-year-entry{height:20%;width:100%;box-sizing:border-box;display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:8px;padding:2px 0;overflow:hidden;position:relative;direction:rtl}
+.hero-year-entry-content{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:5px}
 .hero-year-entry h3{margin:0;font-family:Heebo,sans-serif;font-size:14px;font-weight:800;line-height:1.35;color:#E5C76B}
 .hero-year-entry p{margin:0;font-size:13px;line-height:1.5;color:rgba(255,255,255,.88)}
-.hero-year-rail{height:100%;position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:5px 0;box-sizing:border-box;direction:ltr}
-.hero-year-rail:before{content:"";position:absolute;top:15px;bottom:15px;left:50%;width:1.5px;transform:translateX(-50%);background:linear-gradient(180deg,rgba(229,199,107,.28),rgba(255,255,255,.55),rgba(229,199,107,.28))}
-.year-rail-point{position:relative;z-index:1;display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.hero-year-entry-marker{display:flex;align-items:center;justify-content:center;position:relative;z-index:1}
+.year-rail-point{position:relative;display:grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .year-rail-dot{display:block;width:7px;height:7px;border-radius:50%;background:#8293A4;border:1.5px solid rgba(255,255,255,.88);box-shadow:0 0 0 2px rgba(15,35,58,.2);transition:width .22s ease,height .22s ease,background .22s ease,box-shadow .22s ease}
 .year-rail-point.active .year-rail-dot{width:11px;height:11px;background:#E5C76B;border-color:#FFF;box-shadow:0 0 0 4px rgba(229,199,107,.18),0 0 10px rgba(229,199,107,.42)}
 .year-rail-point:focus-visible{outline:2px solid #E5C76B;outline-offset:2px}
@@ -549,17 +550,10 @@
                   <div id="heroYearCopyWindow" class="hero-year-copy-window" aria-label="תוכן חמש שנות הבקרה" aria-live="polite">
                     <div id="heroYearCopyTrack" class="hero-year-copy-track">
                       <article class="hero-year-entry" data-year-copy="0" aria-hidden="false">
-                        <h3>שנה 1 — התאקלמות ובדיקת תנאים</h3>
-                        <p>בדיקה שהחיובים והמסמכים מהבנק תואמים למה שסוכם, פיענוח ניירת ראשונה והפקת דו״ח שנתי יזום ראשון.</p>
+                        <div class="hero-year-entry-marker"><button type="button" class="year-rail-point active" data-year="0" aria-label="הצג שנה 1" aria-pressed="true"><span class="year-rail-dot"></span></button></div>
+                        <div class="hero-year-entry-content"><h3>שנה 1 — התאקלמות ובדיקת תנאים</h3><p>בדיקה שהחיובים והמסמכים מהבנק תואמים למה שסוכם, פיענוח ניירת ראשונה והפקת דו״ח שנתי יזום ראשון.</p></div>
                       </article>
                     </div>
-                  </div>
-                  <div class="hero-year-rail" role="group" aria-label="בחירת שנת בקרה">
-                    <button type="button" class="year-rail-point active" data-year="0" aria-label="הצג שנה 1" aria-pressed="true"><span class="year-rail-dot"></span></button>
-                    <button type="button" class="year-rail-point" data-year="1" aria-label="הצג שנה 2" aria-pressed="false"><span class="year-rail-dot"></span></button>
-                    <button type="button" class="year-rail-point" data-year="2" aria-label="הצג שנה 3" aria-pressed="false"><span class="year-rail-dot"></span></button>
-                    <button type="button" class="year-rail-point" data-year="3" aria-label="הצג שנה 4" aria-pressed="false"><span class="year-rail-dot"></span></button>
-                    <button type="button" class="year-rail-point" data-year="4" aria-label="הצג שנה 5" aria-pressed="false"><span class="year-rail-dot"></span></button>
                   </div>
                 </div>
               </div>
@@ -1247,12 +1241,11 @@ document.querySelectorAll('#nc output').forEach((o) => {
       const stations = document.querySelectorAll('.wst');
       const yearCopyWindow = document.getElementById('heroYearCopyWindow');
       const yearCopyTrack = document.getElementById('heroYearCopyTrack');
-      const railPoints = document.querySelectorAll('.year-rail-point');
       const yearEntries = [];
       const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       let cur = 0, goal = 0, dir = 1, pos = 0, rest = 0, auto = !calm, last = null;
 
-      // Keep all five years in one continuous vertical text track.
+      // Each year and its dot live together inside one long, vertically scrolling track.
       yearCopyTrack.replaceChildren();
       Object.entries(yearData).forEach(([yearNumber, item], index) => {
         const entry = document.createElement('article');
@@ -1260,14 +1253,31 @@ document.querySelectorAll('#nc output').forEach((o) => {
         entry.dataset.yearCopy = String(index);
         entry.setAttribute('aria-hidden', String(index !== 0));
 
+        const marker = document.createElement('div');
+        marker.className = 'hero-year-entry-marker';
+        const point = document.createElement('button');
+        point.type = 'button';
+        point.className = 'year-rail-point' + (index === 0 ? ' active' : '');
+        point.dataset.year = String(index);
+        point.setAttribute('aria-label', `הצג שנה ${index + 1}`);
+        point.setAttribute('aria-pressed', String(index === 0));
+        const dot = document.createElement('span');
+        dot.className = 'year-rail-dot';
+        point.appendChild(dot);
+        marker.appendChild(point);
+
+        const content = document.createElement('div');
+        content.className = 'hero-year-entry-content';
         const title = document.createElement('h3');
         title.textContent = item.title;
         const description = document.createElement('p');
         description.textContent = item.desc;
-        entry.append(title, description);
+        content.append(title, description);
+        entry.append(marker, content);
         yearCopyTrack.appendChild(entry);
         yearEntries.push(entry);
       });
+      const railPoints = yearCopyTrack.querySelectorAll('.year-rail-point');
 
       function positionYearCopy(value) {
         const viewportHeight = yearCopyWindow.clientHeight;
