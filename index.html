@@ -1483,7 +1483,7 @@ document.querySelectorAll('#nc output').forEach((o) => {
 
   const seenKey = 'home360-soft-attention-seen';
   let alreadySeen = false;
-  try { alreadySeen = sessionStorage.getItem(seenKey) === '1'; } catch {}
+  try { alreadySeen = localStorage.getItem(seenKey) === '1'; } catch {}
   if (alreadySeen) return;
 
   let delayElapsed = false;
@@ -1493,7 +1493,7 @@ document.querySelectorAll('#nc output').forEach((o) => {
   const showOnce = () => {
     if (shown || !delayElapsed || document.visibilityState !== 'visible' || !home.classList.contains('active')) return;
     shown = true;
-    try { sessionStorage.setItem(seenKey, '1'); } catch {}
+    try { localStorage.setItem(seenKey, '1'); } catch {}
     button.classList.remove('home360-attention-once');
     void button.offsetWidth;
     button.classList.add('home360-attention-once');
