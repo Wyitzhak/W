@@ -15,11 +15,20 @@ service cloud.firestore {
     }
 
     // מנהל-על או משתמש שנוסף לרשימת המנהלים.
+    function teamMember() {
+      return signed() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.token.email));
+    }
+
     function admin() {
       return manager() || (
-        signed() &&
-        exists(/databases/$(database)/documents/admins/$(request.auth.token.email))
+        teamMember() &&
+        get(/databases/$(database)/documents/admins/$(request.auth.token.email)).data.role != 'viewer'
       );
+    }
+
+    function viewer() {
+      return manager() || teamMember();
     }
 
     // תיבת הפניות מהאתר. לקוח מחובר יכול ליצור פנייה;
@@ -54,21 +63,24 @@ service cloud.firestore {
         && request.resource.data.source == 'website'
         && request.resource.data.createdAt == request.time;
 
-      allow read, update, delete: if admin();
+      allow read: if viewer();
+      allow update, delete: if admin();
     }
 
     // לידים שנשמרו מתיבת הפניות.
     match /crm_leads/{leadId} {
-      allow read, create, update, delete: if admin();
+      allow read: if viewer();
+      allow create, update, delete: if admin();
 
       // יומן שיחות, מיילים, הערות ופעולות שבוצעו מול הלקוח.
       match /activities/{activityId} {
-        allow read, create: if admin();
+        allow read: if viewer();
+        allow create: if admin();
       }
 
       // הודעות דוא"ל שנשלחו מתוך תיק הלקוח. השרת בלבד כותב אותן.
       match /email_messages/{messageId} {
-        allow read: if admin();
+        allow read: if viewer();
         allow write: if false;
       }
     }
