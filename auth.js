@@ -43,7 +43,7 @@ async function start() {
         element.getAttribute('aria-label') || '',
         element.getAttribute('title') || ''
       ].join(' ').toLowerCase();
-      if (/wa\\.me|wa\\.link|whatsapp\\.com|whatsapp:/.test(href) || /וואטסאפ|whatsapp/.test(label)) {
+      if (/wa\.me|wa\.link|whatsapp\.com|whatsapp:/.test(href) || /וואטסאפ|whatsapp/.test(label)) {
         element.setAttribute('data-whatsapp-cta', 'true');
       }
     });
@@ -116,6 +116,10 @@ async function start() {
 
     if (!fullName || !phone || !customerEmail) {
       showFeedback('נא למלא שם מלא, טלפון וכתובת דוא״ל.', true);
+      return;
+    }
+    if (fullName.length > 120 || phone.length > 30 || customerEmail.length > 254 || notes.length > 1000) {
+      showFeedback('אחד השדות ארוך מהמותר. שם עד 120 תווים, טלפון עד 30, דוא״ל עד 254 והערה עד 1,000 תווים.', true);
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
