@@ -1162,8 +1162,15 @@
         paintWhatsAppSetting();
         showError('לא ניתן לקרוא את הגדרות האתר. בדקו את כללי האבטחה המעודכנים. '+e.message);
       }));
-      dataUnsubs.push(firestore.onSnapshot(firestore.query(firestore.collection(db,'leads'),firestore.orderBy('createdAt','desc')),(snap)=>{
-        inboxRows=snap.docs.map(d=>({id:d.id,...d.data()}));renderAll();
+      dataUnsubs.push(firestore.onSnapshot(firestore.collection(db,'leads'),(snap)=>{
+        // Keep legacy inquiries without createdAt visible; sort those with timestamps first.
+        inboxRows=snap.docs.map(d=>({id:d.id,...d.data()}));
+        const timestamp = (value) => {
+          const date = asDate(value);
+          return date && !isNaN(date.getTime()) ? date.getTime() : 0;
+        };
+        inboxRows.sort((a,b)=>timestamp(b.createdAt || b.savedAt)-timestamp(a.createdAt || a.savedAt));
+        renderAll();
       },(e)=>showError('לא ניתן לטעון את תיבת הפניות. בדקו שפרסמתם את כללי האבטחה המעודכנים. '+e.message)));
       dataUnsubs.push(firestore.onSnapshot(firestore.collection(db,'crm_leads'),(snap)=>{
         // Load all CRM documents, including older records that may not yet have updatedAt.
