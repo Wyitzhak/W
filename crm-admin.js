@@ -6,7 +6,7 @@ const [{initializeApp}, A, F] = await Promise.all([
 ]);
 const app = initializeApp(config), auth = A.getAuth(app), db = F.getFirestore(app);
 const $ = id => document.getElementById(id);
-const state = {user:null,admin:false,manager:false,canEdit:false,role:'',inbox:[],leads:[],team:[],view:'dashboard',quickFilter:'',selected:null,selectedType:null,prefs:{},unsubs:[],toastTimer:null,whatsapp:false};
+const state = {user:null,admin:false,manager:false,teamAdmin:false,canEdit:false,role:'',inbox:[],leads:[],team:[],view:'dashboard',quickFilter:'',selected:null,selectedType:null,prefs:{},unsubs:[],toastTimer:null,whatsapp:false};
 const statuses = {new:'חדש',contacted:'נוצר קשר',waiting_docs:'ממתין למסמכים',docs_received:'מסמכים התקבלו',review:'בדיקת תיק',offer:'הצעה נשלחה',waiting_client:'ממתין להחלטת לקוח',bank_process:'בתהליך מול הבנק',done:'הושלם',closed:'נסגר / לא רלוונטי'};
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const manager = email => MANAGERS.some(x=>x.toLowerCase()===(email||'').toLowerCase());
@@ -26,7 +26,7 @@ function showLogin(error=''){ $('loginScreen').classList.remove('hidden');$('app
 function showApp(){ $('loginScreen').classList.add('hidden');$('app').classList.remove('hidden');$('currentUser').textContent=state.user?.email||'';$('dateLabel').textContent=new Date().toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }
 function stop(){state.unsubs.forEach(fn=>fn());state.unsubs=[];}
 function setView(view){
-  if(['team','site'].includes(view)&&!state.manager){toast('המסך זמין למנהלי־על בלבד.');return;}
+  if(view==='site'&&!state.manager){toast('הגדרות האתר זמינות למנהלי־על בלבד.');return;}if(view==='team'&&!state.teamAdmin){toast('ניהול צוות זמין למנהלי צוות ומנהלי־על.');return;}
   state.view=view;
   const ids={dashboard:'dashboardView',inbox:'listView',leads:'listView',tasks:'tasksView',archive:'archiveView',trash:'trashView',team:'teamView',personal:'personalView',site:'siteView'};
   Object.values(ids).forEach(id=>$(id).classList.add('hidden'));
@@ -213,14 +213,14 @@ async function loadData(){
  stop();
  const user=state.user;
  const adminSnap=manager(user.email)?null:await F.getDoc(ref('admins',user.email.toLowerCase()));
- state.manager=manager(user.email);state.admin=state.manager||!!adminSnap?.exists();state.role=state.manager?'super_admin':(adminSnap?.data()?.role||'staff');state.canEdit=state.role!=='viewer';
+ state.manager=manager(user.email);state.admin=state.manager||!!adminSnap?.exists();state.role=state.manager?'super_admin':(adminSnap?.data()?.role||'staff');state.canEdit=state.role!=='viewer';state.teamAdmin=state.manager||state.role==='manager';
  if(!state.admin){showLogin('החשבון '+user.email+' אינו מורשה למערכת הניהול.');await A.signOut(auth);return;}
  showApp();
- document.querySelectorAll('[data-manager-only]').forEach(x=>x.classList.toggle('hidden',!state.manager));
+ document.querySelectorAll('[data-manager-only]').forEach(x=>x.classList.toggle('hidden',!state.manager));document.querySelectorAll('[data-team-admin]').forEach(x=>x.classList.toggle('hidden',!state.teamAdmin));
  state.unsubs.push(F.onSnapshot(F.collection(db,'leads'),s=>{state.inbox=s.docs.map(d=>({id:d.id,...d.data()}));refresh();},e=>fail('לא ניתן לטעון את תיבת הפניות. בדקו הרשאות וכללי אבטחה.',e)));
  state.unsubs.push(F.onSnapshot(F.collection(db,'crm_leads'),s=>{state.leads=s.docs.map(d=>({id:d.id,...d.data()}));refresh();},e=>fail('לא ניתן לטעון את הלידים. בדקו הרשאות וכללי אבטחה.',e)));
  state.unsubs.push(F.onSnapshot(ref('user_settings',user.uid),s=>{state.prefs=s.exists()?s.data():defaultPrefs();applyPrefs();if(state.view==='personal')loadPrefsToForm();},e=>fail('לא ניתן לטעון העדפות. יש לפרסם את כללי user_settings ב-Firebase.',e)));
- if(state.manager)state.unsubs.push(F.onSnapshot(F.collection(db,'admins'),s=>{state.team=s.docs.map(d=>({id:d.id,...d.data()}));renderTeam();fillFilters();},e=>fail('לא ניתן לטעון את הצוות.',e)));
+ if(state.teamAdmin)state.unsubs.push(F.onSnapshot(F.collection(db,'admins'),s=>{state.team=s.docs.map(d=>({id:d.id,...d.data()}));renderTeam();fillFilters();},e=>fail('לא ניתן לטעון את הצוות.',e)));
  state.unsubs.push(F.onSnapshot(ref('site_settings','contact_channels'),s=>{state.whatsapp=s.exists()&&s.data().whatsappEnabled===true;paintSiteSetting();},e=>fail('לא ניתן לקרוא הגדרות אתר.',e)));
  const p=state.prefs?.home||'dashboard';setView(p);
 }
@@ -241,7 +241,7 @@ document.addEventListener('click',async e=>{
   if(action==='email-thanks')await openEmail(id,'thanks');
   if(action==='email-balance')await openEmail(id,'balance');
   if(action==='email'){const row=state.leads.find(x=>x.id===id);if(row)await copyMail(row,state.prefs.template||'thanks');}
-  if(action==='remove-team'){const email=btn.dataset.email;if(!state.manager)throw new Error('אין הרשאה להסיר משתמשים.');if(confirm('להסיר את '+email+' מהמערכת?')){await F.deleteDoc(ref('admins',email));toast('הגישה הוסרה.');}}
+  if(action==='remove-team'){const email=btn.dataset.email;if(!state.teamAdmin)throw new Error('אין הרשאה להסיר משתמשים.');if(confirm('להסיר את '+email+' מהמערכת?')){await F.deleteDoc(ref('admins',email));toast('הגישה הוסרה.');}}
  }catch(err){fail('הפעולה לא הושלמה.',err);}
 });
 $('savePrefs').addEventListener('click',savePrefs);
@@ -253,7 +253,7 @@ $('siteWhatsapp').addEventListener('change',async e=>{
  catch(err){e.target.checked=state.whatsapp;fail('לא ניתן לשמור הגדרת WhatsApp.',err);}finally{e.target.disabled=false;}
 });
 $('addTeam').addEventListener('click',async()=>{
- if(!state.manager)return;const email=$('teamEmail').value.trim().toLowerCase();const role=$('teamRole').value;
+ if(!state.teamAdmin)return;const email=$('teamEmail').value.trim().toLowerCase();const role=$('teamRole').value;
  if(!/^[^\\s@]+@gmail\\.com$/.test(email)){toast('יש להזין כתובת Gmail תקינה.');return;}
  if(manager(email)){toast('החשבון כבר מוגדר כמנהל־על.');return;}
  try{await F.setDoc(ref('admins',email),{addedBy:state.user.email,addedAt:stamp(),role},{merge:true});$('teamEmail').value='';toast('איש הצוות נוסף עם הרשאת '+({viewer:'צופה',staff:'מטפל',manager:'מנהל צוות'}[role])+'.');}catch(e){fail('לא ניתן להוסיף איש צוות.',e);}
