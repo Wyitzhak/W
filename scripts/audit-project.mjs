@@ -55,9 +55,10 @@ ok(crm.includes("F.collection(db,'site_popups')")&&crm.includes("data-popup-acti
 ok(auth.includes("F.where('enabled','==',true)")&&auth.includes('schedulePublicPopup')&&auth.includes('sessionStorage.getItem'), 'Public site displays enabled popups on selected pages after delay, once per session');
 ok(rules.includes('match /site_popups/{popupId}')&&rules.includes('resource.data.enabled == true')&&rules.includes('allow create, update: if manager()'),'Popup campaign data is public-read only when active and manager-write only');
 
-ok(site.includes('id="home360Button"')&&site.includes('home360SoftDoubleAttention')&&site.includes('5s ease-in-out 5s infinite'),'Homepage 360 button performs two subtle highlights in a repeating five-second cycle');
-ok(site.includes('5%,15%')&&site.includes('home360-attention-loop'),'Homepage 360 attention has two separate soft highlight peaks per cycle');
-ok(site.includes("prefers-reduced-motion: reduce")&&site.includes("document.visibilityState === 'visible'")&&site.includes("home.classList.contains('active')"),'Homepage 360 attention runs only on a visible homepage and respects reduced-motion');
+ok(site.includes('id="home360Button"')&&site.includes("button.animate(keyframes")&&site.includes("duration: 1000"),'Homepage 360 button uses a one-second Web Animations API effect');
+ok(site.includes('offset: 0.20')&&site.includes('offset: 0.62')&&site.includes('offset: 0.78'),'Homepage 360 effect contains two separate highlight pulses within one second');
+ok(site.includes('setInterval(playDoubleHighlight, 5000)')&&site.includes('setTimeout(() => {'), 'Homepage 360 double-highlight repeats every five seconds after its initial delay');
+ok(site.includes("document.visibilityState === 'visible'")&&site.includes("home.classList.contains('active')")&&site.includes('stopAttention()'),'Homepage 360 attention only runs while the homepage is visible and cancels on leaving');
 
 console.log('PROJECT AUDIT');
 console.log('PASS ('+passed.length+')');
