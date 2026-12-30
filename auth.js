@@ -134,6 +134,8 @@ async function start() {
   let popupTimer = null;
   let popupLastPage = '';
   let popupOverlay = null;
+  let popupEscapeHandler = null;
+  let popupPreviousOverflow = '';
   let popupShownId = '';
 
   const popupBgStyles = {
@@ -180,8 +182,11 @@ async function start() {
   };
 
   const closePublicPopup = () => {
+    if (popupEscapeHandler) document.removeEventListener('keydown',popupEscapeHandler);
+    popupEscapeHandler = null;
     if (popupOverlay) popupOverlay.remove();
     popupOverlay = null;
+    document.body.style.overflow = popupPreviousOverflow;
   };
 
   const showPublicPopup = ad => {
@@ -239,9 +244,11 @@ async function start() {
     card.append(decor,close,content);
     popupOverlay.appendChild(card);
     popupOverlay.addEventListener('click',event=>{if(event.target===popupOverlay)closePublicPopup();});
+    popupPreviousOverflow=document.body.style.overflow;
+    document.body.style.overflow='hidden';
     document.body.appendChild(popupOverlay);
-    const escHandler=event=>{if(event.key==='Escape'){closePublicPopup();document.removeEventListener('keydown',escHandler);}};
-    document.addEventListener('keydown',escHandler);
+    popupEscapeHandler=event=>{if(event.key==='Escape')closePublicPopup();};
+    document.addEventListener('keydown',popupEscapeHandler);
     close.focus({preventScroll:true});
     markPopupShown(ad.id);
   };
