@@ -142,6 +142,9 @@ ok(admin.includes("currentUser?.email || ''"), 'Team users can assign a lead to 
 ok(admin.includes("firestore.onSnapshot(firestore.collection(db,'crm_leads')") &&
    admin.includes("timestamp(b.updatedAt || b.createdAt)") &&
    admin.includes("timestamp(a.updatedAt || a.createdAt)"), 'CRM list includes legacy documents without updatedAt and sorts with createdAt fallback');
+ok(admin.includes("firestore.onSnapshot(firestore.collection(db,'leads')") &&
+   admin.includes("timestamp(b.createdAt || b.savedAt)") &&
+   admin.includes("timestamp(a.createdAt || a.savedAt)"), 'Inbox list includes legacy inquiries without createdAt and sorts with savedAt fallback');
 
 ok(admin.includes('const EMAIL_LOGO_SVG =') &&
    admin.includes('width="5" bgcolor="#C59B27"'), 'Email layout contains the embedded original logo and permanent right-side process rail');
