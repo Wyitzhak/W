@@ -41,9 +41,13 @@ function setupUploadService() {
   let folderId = p.getProperty('ROOT_FOLDER_ID');
   if (!folderId) {
     const folder = DriveApp.createFolder(ROOT_FOLDER_NAME);
-    try { folder.setSharing(DriveApp.Access.PRIVATE, DriveApp.Permission.NONE); } catch (e) {}
+    folder.setShareableByEditors(false);
     folderId = folder.getId();
     p.setProperty('ROOT_FOLDER_ID', folderId);
+  }
+  const rootCheck = DriveApp.getFolderById(folderId);
+  if (rootCheck.getSharingAccess() !== DriveApp.Access.PRIVATE) {
+    throw new Error('תיקיית המסמכים ב-Drive אינה פרטית. אין להמשיך לפני שמגדירים גישה פרטית בלבד.');
   }
   let spreadsheetId = p.getProperty('REQUESTS_SHEET_ID');
   if (!spreadsheetId) {
@@ -105,14 +109,16 @@ function createBalanceRequest(payload) {
   const bank = String(lead.bank || '').trim();
   if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(customerEmail)) throw new Error('לא נמצאה בכרטיס הלקוח כתובת דוא״ל תקינה.');
 
+  const active = findRecentRequest_(leadId);
+  if (active) {
+    firestorePatch_(leadPath,{updatedAt:{timestampValue:new Date().toISOString()}},['updatedAt'],idToken);
+    return { sent:false, alreadySent:true, message:'בקשת דוח יתרות כבר נשלחה ללקוח לאחרונה.' };
+  }
   // עדכון שמותר רק למנהל או למטפל, לא למשתמש בעל הרשאת צפייה בלבד.
   firestorePatch_(leadPath, {
     mortgageDocumentStatus:{stringValue:'request_preparing'},
     updatedAt:{timestampValue:new Date().toISOString()}
   }, ['mortgageDocumentStatus','updatedAt'], idToken);
-
-  const active = findRecentRequest_(leadId);
-  if (active) return { sent:false, alreadySent:true, message:'בקשת דוח יתרות כבר נשלחה ללקוח לאחרונה.' };
 
   const token = newToken_();
   const code = Utilities.getUuid().replace(/-/g,'').slice(0,12).toUpperCase();
@@ -131,13 +137,23 @@ function createBalanceRequest(payload) {
     throw new Error('מכסת שליחת המיילים היומית הסתיימה. ניתן לנסות שוב מחר.');
   }
   const mail = buildBalanceRequestEmail_(session, token, false);
+  if (MailApp.getRemainingDailyQuota() < 1) {
+    updateSessionStatus_(code,'send_failed');
+    throw new Error('מכסת שליחת המיילים היומית הסתיימה. ניתן לנסות שוב מחר.');
+  }
   try {
     MailApp.sendEmail({
       to:customerEmail, subject:mail.subject, body:mail.text, htmlBody:mail.html,
       replyTo:PropertiesService.getScriptProperties().getProperty('OWNER_EMAIL') || undefined,
       name:'יצחק וולף – ייעוץ וניהול משכנתאות'
     });
-    updateSessionStatus_(code,'sent');
+  } catch (error) {
+    updateSessionStatus_(code,'send_failed');
+    throw new Error('שליחת בקשת דוח היתרות לא הושלמה: ' + String(error.message || error).slice(0,250));
+  }
+  updateSessionStatus_(code,'sent');
+  let syncWarning = '';
+  try {
     const nowIso = new Date().toISOString();
     firestorePatch_(leadPath, {
       mortgageDocumentStatus:{stringValue:'requested'},
@@ -148,11 +164,10 @@ function createBalanceRequest(payload) {
       lastActivitySummary:{stringValue:'נשלחה בקשה לדוח יתרות לסילוק במייל'}
     }, ['mortgageDocumentStatus','mortgageDocumentRequestedAt','mortgageDocumentRequestCode','updatedAt','lastActivityAt','lastActivitySummary'], idToken);
     addActivity_(leadId,'נשלחה בקשה לדוח יתרות לסילוק','document_request','נשלח מייל מותאם לבנק ' + (bank || 'לא צוין') + '. קוד בקשה: ' + code,idToken);
-    return { sent:true, to:customerEmail, requestCode:code, message:'בקשת דוח היתרות נשלחה ללקוח.' };
   } catch (error) {
-    updateSessionStatus_(code,'send_failed');
-    throw new Error('שליחת בקשת דוח היתרות לא הושלמה: ' + String(error.message || error).slice(0,250));
+    syncWarning = 'המייל נשלח, אך תיעוד הפעולה ב-CRM דורש בדיקה: ' + String(error.message || error).slice(0,180);
   }
+  return { sent:true, to:customerEmail, requestCode:code, message:'בקשת דוח היתרות נשלחה ללקוח.', warning:syncWarning };
 }
 
 /** קישור צפייה קצר-תוקף נוצר רק לאחר בדיקת הרשאה וקיום הקובץ בתוך כרטיס הליד. */
@@ -181,21 +196,37 @@ function createPreviewToken(payload) {
 
 /** העלאת קובץ יחיד מטופס Apps Script. */
 function uploadDocument(token, form) {
-  const session = findSessionByToken_(String(token || ''),'upload');
-  if (!session || session.status !== 'sent' || new Date(session.expiresAt).getTime() < Date.now()) throw new Error('קישור ההעלאה אינו תקף או שפג תוקפו. בקשו קישור חדש.');
-  const blob = form && form.document;
-  if (!blob || typeof blob.getBytes !== 'function') throw new Error('לא נבחר קובץ להעלאה.');
-  const saved = saveBlobForSession_(session,blob,'website');
-  updateSessionUploaded_(session.requestCode,saved);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  let session;
   try {
-    persistDocumentToFirestore_(session.leadId,saved,'התקבל מסמך מהלקוח דרך האתר');
-    updateSessionStatus_(session.requestCode,'uploaded');
-  } catch (error) {
-    updateSessionStatus_(session.requestCode,'saved_needs_sync');
-    notifyOwnerSyncIssue_(session,error);
+    session = findSessionByToken_(String(token || ''),'upload');
+    if (!session || session.status !== 'sent' || new Date(session.expiresAt).getTime() < Date.now()) {
+      throw new Error('קישור ההעלאה אינו תקף או שפג תוקפו. בקשו קישור חדש.');
+    }
+    updateSessionStatus_(session.requestCode,'processing');
+  } finally {
+    lock.releaseLock();
   }
-  sendReceiptEmail_(session.customerEmail,session.customerName,saved.fileName);
-  return { status:'received', message:'המסמך התקבל. תודה! הוא נשמר באופן פרטי ויצורף לתיק שלך לבדיקה.' };
+  try {
+    const blob = form && form.document;
+    if (!blob || typeof blob.getBytes !== 'function') throw new Error('לא נבחר קובץ להעלאה.');
+    const saved = saveBlobForSession_(session,blob,'website');
+    updateSessionUploaded_(session.requestCode,saved);
+    try {
+      persistDocumentToFirestore_(session.leadId,saved,'התקבל מסמך מהלקוח דרך האתר');
+      updateSessionStatus_(session.requestCode,'uploaded');
+      expireOtherUploadSessions_(session.leadId,session.requestCode);
+    } catch (error) {
+      updateSessionStatus_(session.requestCode,'saved_needs_sync');
+      notifyOwnerSyncIssue_(session,error);
+    }
+    sendReceiptEmail_(session.customerEmail,session.customerName,saved.fileName);
+    return { status:'received', message:'המסמך התקבל. תודה! הוא נשמר באופן פרטי ויצורף לתיק שלך לבדיקה.' };
+  } catch (error) {
+    updateSessionStatus_(session.requestCode,'sent');
+    throw error;
+  }
 }
 
 /** קורא רק מיילים עם קוד בקשה ייחודי ובודק התאמה לכתובת הלקוח. */
@@ -222,6 +253,7 @@ function processEmailReplies() {
           catch (error) { notifyOwnerSyncIssue_(row,error); }
         });
         updateSessionStatus_(row.requestCode,'uploaded');
+        expireOtherUploadSessions_(row.leadId,row.requestCode);
         appendProcessedMessageId_(row.requestCode,msg.getId());
         sendReceiptEmail_(row.customerEmail,row.customerName,savedFiles.map(x=>x.fileName).join(', '));
         try { thread.addLabel(getProcessedLabel_()); } catch (e) {}
@@ -253,7 +285,6 @@ function sendDocumentReminders() {
       replyTo:PropertiesService.getScriptProperties().getProperty('OWNER_EMAIL') || undefined,
       name:'יצחק וולף – ייעוץ וניהול משכנתאות'});
     setCellByHeader_(i+1,'reminderSentAt',new Date().toISOString());
-    setCellByHeader_(i+1,'status','reminded');
   }
 }
 
@@ -293,8 +324,11 @@ function saveBlobForSession_(session,blob,uploadVia) {
   const name=stamp+'-'+original.replace(/\.[^.]+$/,'')+'.'+detected.extension;
   const folder=getLeadFolder_(session.leadId,session.customerName);
   const file=folder.createFile(Utilities.newBlob(bytes,detected.mimeType,name));
-  try{file.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE);}catch(e){}
-  if(file.getSharingAccess()===DriveApp.Access.ANYONE||file.getSharingAccess()===DriveApp.Access.ANYONE_WITH_LINK)file.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE);
+  file.setShareableByEditors(false);
+  if(file.getSharingAccess()!==DriveApp.Access.PRIVATE) {
+    file.setTrashed(true);
+    throw new Error('תיקיית הלקוח אינה פרטית. הקובץ הוסר ולא נשמר בתיקייה משותפת.');
+  }
   return {fileId:file.getId(),fileName:file.getName(),mimeType:detected.mimeType,sizeBytes:bytes.length,uploadedAt:new Date().toISOString(),uploadedVia:uploadVia,requestCode:session.requestCode};
 }
 function detectAllowedFile_(bytes) {
@@ -384,11 +418,12 @@ function encodeValue_(v) {
 
 function getLeadFolder_(leadId,name) {
   const root=DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('ROOT_FOLDER_ID'));
+  if(root.getSharingAccess()!==DriveApp.Access.PRIVATE)throw new Error('תיקיית המסמכים הראשית אינה פרטית.');
   const folderName=leadId+' – '+sanitizeFileName_(name||'לקוח').slice(0,45);
   const it=root.getFoldersByName(folderName);
   if(it.hasNext())return it.next();
   const folder=root.createFolder(folderName);
-  try{folder.setSharing(DriveApp.Access.PRIVATE,DriveApp.Permission.NONE);}catch(e){}
+  folder.setShareableByEditors(false);
   return folder;
 }
 function requestsSheet_() {
@@ -410,6 +445,15 @@ function findRecentRequest_(leadId) {
   return null;
 }
 function updateSessionStatus_(code,status){setCellByHeaderForCode_(code,'status',status);}
+function expireOtherUploadSessions_(leadId,exceptCode) {
+  const sh=requestsSheet_(),rows=sh.getDataRange().getValues();
+  for(let i=rows.length-1;i>=1;i--){
+    const item=rowToObject_(rows[i]);
+    if(item.kind==='upload'&&item.leadId===leadId&&item.requestCode!==exceptCode&&['sent','preparing','processing'].includes(item.status)){
+      setCellByHeader_(i+1,'status','expired');
+    }
+  }
+}
 function updateSessionUploaded_(code,file){
   ['fileId','fileName','mimeType','sizeBytes','uploadedAt'].forEach(k=>setCellByHeaderForCode_(code,k,file[k]));
 }
