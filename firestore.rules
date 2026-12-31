@@ -67,6 +67,20 @@ service cloud.firestore {
       );
     }
 
+    function validInitialMortgageActivity() {
+      return !('mortgageActivityLog' in request.resource.data) || (
+        request.resource.data.mortgageActivityLog is list
+        && request.resource.data.mortgageActivityLog.size() == 1
+        && request.resource.data.mortgageActivityLog[0] is map
+        && request.resource.data.mortgageActivityLog[0].keys().hasOnly(['type','message','note','createdAt'])
+        && request.resource.data.mortgageActivityLog[0].type == 'initial_screening'
+        && request.resource.data.mortgageActivityLog[0].message == 'הבדיקה הראשונית הושלמה'
+        && request.resource.data.mortgageActivityLog[0].note is string
+        && request.resource.data.mortgageActivityLog[0].note.size() <= 200
+        && request.resource.data.mortgageActivityLog[0].createdAt is string
+      );
+    }
+
     // אורחים יכולים ליצור פנייה; רק צוות מורשה יכול לקרוא ולנהל אותה.
     match /leads/{id} {
       allow create: if leadSubmitter()
@@ -74,7 +88,7 @@ service cloud.firestore {
           'uid', 'email', 'fullName', 'phone', 'customerEmail',
           'topic', 'bank', 'notes', 'details', 'source', 'leadSource',
           'createdAt', 'mortgageCheck', 'mortgageFollowupConsent',
-          'mortgageFollowupConsentAt', 'mortgageStage', 'mortgageDocumentStatus'
+          'mortgageFollowupConsentAt', 'mortgageStage', 'mortgageDocumentStatus', 'mortgageActivityLog'
         ])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email is string
@@ -101,6 +115,7 @@ service cloud.firestore {
         && request.resource.data.leadSource in ['website_contact', 'mortgage_calculator']
         && request.resource.data.createdAt == request.time
         && validMortgageCheck()
+        && validInitialMortgageActivity()
         && (
           request.resource.data.leadSource != 'mortgage_calculator' ||
           (
