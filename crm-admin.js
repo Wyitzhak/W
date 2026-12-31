@@ -4,7 +4,19 @@ const CDN = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const [{initializeApp}, A, F] = await Promise.all([
   import(CDN+'firebase-app.js'), import(CDN+'firebase-auth.js'), import(CDN+'firebase-firestore.js')
 ]);
-const app = initializeApp(config), auth = A.getAuth(app), db = F.getFirestore(app);
+const app = initializeApp(config);
+if (config.appCheckSiteKey) {
+ try {
+  const AC = await import(CDN+'firebase-app-check.js');
+  AC.initializeAppCheck(app, {
+   provider: new AC.ReCaptchaV3Provider(config.appCheckSiteKey),
+   isTokenAutoRefreshEnabled: true
+  });
+ } catch (appCheckError) {
+  console.error('Firebase App Check initialization failed:', appCheckError);
+ }
+}
+const auth = A.getAuth(app), db = F.getFirestore(app);
 const $ = id => document.getElementById(id);
 const state = {user:null,admin:false,manager:false,teamAdmin:false,canEdit:false,role:'',inbox:[],leads:[],team:[],view:'dashboard',quickFilter:'',selected:null,selectedType:null,prefs:{},unsubs:[],toastTimer:null,whatsapp:false,siteContent:null,siteContentPublished:false,popups:[],popupEditingId:null,popupImageData:'',popupElements:[],popupBackground:'navy'};
 const statuses = {new:'חדש',contacted:'נוצר קשר',waiting_docs:'ממתין למסמכים',docs_received:'מסמכים התקבלו',review:'בדיקת תיק',offer:'הצעה נשלחה',waiting_client:'ממתין להחלטת לקוח',bank_process:'בתהליך מול הבנק',done:'הושלם',closed:'נסגר / לא רלוונטי'};
