@@ -44,6 +44,7 @@ ok(site.includes('id="contactForm"')&&auth.includes("collection(db, 'leads')"),'
 ok(site.includes('id="mortgageCheckData"')&&site.includes('id="mortgageFollowupConsent"')&&site.includes('screeningSnapshot'),'Mortgage calculator records structured screening data and follow-up consent');
 ok(auth.includes('signInAnonymously')&&auth.includes("leadSource: mortgageCheck ? 'mortgage_calculator'"),'Mortgage calculator submissions support anonymous authentication and source tagging');
 ok(rules.includes('function leadSubmitter()')&&rules.includes("sign_in_provider == 'anonymous'")&&rules.includes('function validMortgageCheck()'),'Firestore validates anonymous lead creation while denying anonymous reads');
+ok(config.includes('appCheckSiteKey')&&auth.includes('firebase-app-check.js')&&auth.includes('ReCaptchaV3Provider')&&crm.includes('firebase-app-check.js'),'Public site and CRM initialize Firebase App Check when a site key is configured');
 ok(crm.includes('function mortgageCheckSection(row)')&&crm.includes('mortgageCheckSection(row)'),'CRM shows structured calculator results in inquiry and lead details');
 ok(admin.includes('id="siteAnnouncementTitle"')&&admin.includes('id="siteAnnouncementText"')&&admin.includes('id="sitePreview"'),'Website content editor includes announcement fields and preview');
 ok(crm.includes("site_settings','public_content")&&crm.includes("saveSiteContent")&&crm.includes("paintSitePreview"),'Admin editor saves public content to Firebase and previews it before publish');
