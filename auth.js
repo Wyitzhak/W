@@ -407,7 +407,7 @@ async function start() {
     try {
       let user = auth.currentUser;
       if (!user) {
-        if (mortgageCheck && appCheckReady) {
+        if (mortgageCheck && appCheckReady && config.allowAnonymousMortgageSubmission === true) {
           try {
             const credential = await A.signInAnonymously(auth);
             user = credential?.user || auth.currentUser;
@@ -418,8 +418,8 @@ async function start() {
             throw authError;
           }
         } else {
-          if (mortgageCheck && !appCheckReady) {
-            showFeedback('הגנת האבטחה להגשה ללא חשבון Google עדיין לא הוגדרה. בינתיים ניתן להמשיך באמצעות חשבון Google.');
+          if (mortgageCheck && !(appCheckReady && config.allowAnonymousMortgageSubmission === true)) {
+            showFeedback('הגשת פנייה ללא חשבון Google עדיין אינה מופעלת. בינתיים ניתן להמשיך באמצעות חשבון Google.');
           }
           showFeedback('כדי לשלוח פנייה רגילה יש להתחבר באמצעות חשבון Google.');
           const credential = await login();
