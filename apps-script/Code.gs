@@ -110,6 +110,14 @@ function enableDocumentReminders() {
 
 /** נקראת מתוך iframe מוסתר במערכת הניהול. */
 function createBalanceRequest(payload) {
+  const lock=LockService.getScriptLock();
+  lock.waitLock(30000);
+  try { return createBalanceRequestLocked_(payload); }
+  finally { lock.releaseLock(); }
+}
+
+/** מימוש פנימי של יצירת בקשת דוח; נקרא תחת ScriptLock. */
+function createBalanceRequestLocked_(payload) {
   payload = payload || {};
   const idToken = String(payload.idToken || '');
   const leadId = String(payload.leadId || '');
@@ -243,6 +251,14 @@ function uploadDocument(token, form) {
 
 /** קורא רק מיילים עם קוד בקשה ייחודי ובודק התאמה לכתובת הלקוח. */
 function processEmailReplies() {
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(1000))return;
+  try { processEmailRepliesLocked_(); }
+  finally { lock.releaseLock(); }
+}
+
+/** סריקת Gmail בפועל; מופעלת רק מתוך wrapper עם נעילה. */
+function processEmailRepliesLocked_() {
   const rows = requestsSheet_().getDataRange().getValues();
   if (rows.length < 2) return;
   for (let i=1;i<rows.length;i++) {
@@ -268,7 +284,6 @@ function processEmailReplies() {
         expireOtherUploadSessions_(row.leadId,row.requestCode);
         appendProcessedMessageId_(row.requestCode,msg.getId());
         sendReceiptEmail_(row.customerEmail,row.customerName,savedFiles.map(x=>x.fileName).join(', '));
-        try { thread.addLabel(getProcessedLabel_()); } catch (e) {}
         break;
       }
     }
@@ -277,6 +292,14 @@ function processEmailReplies() {
 
 /** תזכורת אחת לאחר 48 שעות, עם קישור חדש בתוקף. */
 function sendDocumentReminders() {
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(1000))return;
+  try { sendDocumentRemindersLocked_(); }
+  finally { lock.releaseLock(); }
+}
+
+/** שליחת תזכורות בפועל; מופעלת רק מתוך wrapper עם נעילה. */
+function sendDocumentRemindersLocked_() {
   const rows = requestsSheet_().getDataRange().getValues();
   if (rows.length < 2) return;
   const now = Date.now();
@@ -512,5 +535,4 @@ function notifyOwnerSyncIssue_(session,error){
   if(!owner||MailApp.getRemainingDailyQuota()<1)return;
   MailApp.sendEmail(owner,'נדרשת השלמת סנכרון מסמך במערכת','המסמך נשמר ב-Drive אך לא סונכרן ל-Firebase.\nליד: '+session.leadId+'\nשם: '+session.customerName+'\nשגיאה: '+String(error.message||error).slice(0,400));
 }
-function getProcessedLabel_(){return GmailApp.getUserLabelByName('IW-Mortgage-Processed')||GmailApp.createLabel('IW-Mortgage-Processed');}
 function escapeHtml_(v){return String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
