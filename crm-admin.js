@@ -608,13 +608,16 @@ function refresh(){
  if(state.view==='tasks')renderTasks();
  if(state.view==='archive')renderArchive();
  if(state.view==='trash')renderTrash();
- if(state.view==='leads'&&state.selectedType==='lead'&&state.selected){
-  const fresh=state.leads.find(x=>x.id===state.selected.id);
+ if(state.selected&&((state.view==='inbox'&&state.selectedType==='inbox')||(state.view==='leads'&&state.selectedType==='lead'))){
+  const type=state.selectedType,fresh=(type==='inbox'?state.inbox:state.leads).find(x=>x.id===state.selected.id);
   if(fresh){
-   const before=JSON.stringify(state.selected.mortgageDocuments||[]);
-   const after=JSON.stringify(fresh.mortgageDocuments||[]);
+   const signature=row=>JSON.stringify([
+    row.mortgageDocuments||[],row.mortgageDocumentStatus||'',row.mortgageDocumentRequestedAt||null,
+    row.mortgageDocumentRequestCode||'',row.mortgageDocumentLastReceivedAt||null,row.mortgageActivityLog||[]
+   ]);
+   const changed=signature(state.selected)!==signature(fresh);
    state.selected=fresh;
-   if(before!==after)renderDetail('lead',fresh.id).catch(e=>console.warn('document card refresh failed',e));
+   if(changed)renderDetail(type==='inbox'?'inbox':'lead',fresh.id).catch(e=>console.warn('mortgage record detail refresh failed',e));
   }
  }
 }
