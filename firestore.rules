@@ -36,18 +36,59 @@ service cloud.firestore {
         get(/databases/$(database)/documents/admins/$(request.auth.token.email)).data.get('role', 'staff') == 'manager';
     }
 
-    // תיבת הפניות מהאתר. לקוח מחובר יכול ליצור פנייה;
-    // רק צוות מורשה יכול לצפות, לעדכן או למחוק.
+    // משתמש מחובר מאומת או משתמש אורח אנונימי רשאי ליצור פנייה בלבד.
+    // לאורח אין הרשאת קריאה, עדכון או מחיקה של פניות.
+    function leadSubmitter() {
+      return request.auth != null && (
+        request.auth.token.email_verified == true ||
+        request.auth.token.firebase.sign_in_provider == 'anonymous'
+      );
+    }
+
+    function validMortgageCheck() {
+      return !('mortgageCheck' in request.resource.data) || (
+        request.resource.data.mortgageCheck is map
+        && request.resource.data.mortgageCheck.keys().hasOnly([
+          'schemaVersion', 'engineVersion', 'configurationStatus', 'checkedAt',
+          'inputs', 'calculation', 'result', 'limitations'
+        ])
+        && request.resource.data.mortgageCheck.schemaVersion == 1
+        && request.resource.data.mortgageCheck.engineVersion is string
+        && request.resource.data.mortgageCheck.checkedAt is string
+        && request.resource.data.mortgageCheck.inputs is map
+        && request.resource.data.mortgageCheck.calculation is map
+        && request.resource.data.mortgageCheck.result is map
+        && request.resource.data.mortgageCheck.inputs.originalAmount is number
+        && request.resource.data.mortgageCheck.inputs.currentBalance is number
+        && request.resource.data.mortgageCheck.inputs.originalYears is number
+        && request.resource.data.mortgageCheck.inputs.remainingYears is number
+        && request.resource.data.mortgageCheck.inputs.monthlyPayment is number
+        && request.resource.data.mortgageCheck.inputs.bank is string
+        && request.resource.data.mortgageCheck.calculation.estimatedAnnualRatePct is number
+        && request.resource.data.mortgageCheck.calculation.referenceRatePct is number
+        && request.resource.data.mortgageCheck.result.code in [
+          'potential_for_review', 'needs_professional_review', 'no_clear_potential_now'
+        ]
+      );
+    }
+
+    // אורחים יכולים ליצור פנייה; רק צוות מורשה יכול לקרוא ולנהל אותה.
     match /leads/{id} {
-      allow create: if signed()
+      allow create: if leadSubmitter()
         && request.resource.data.keys().hasOnly([
           'uid', 'email', 'fullName', 'phone', 'customerEmail',
-          'topic', 'bank', 'notes', 'details', 'source', 'createdAt'
+          'topic', 'bank', 'notes', 'details', 'source', 'leadSource',
+          'createdAt', 'mortgageCheck', 'mortgageFollowupConsent',
+          'mortgageFollowupConsentAt', 'mortgageStage', 'mortgageDocumentStatus'
         ])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.email is string
-        && request.resource.data.email == request.auth.token.email
         && request.resource.data.email.size() <= 254
+        && (
+          request.auth.token.firebase.sign_in_provider == 'anonymous'
+            ? request.resource.data.email == ''
+            : request.resource.data.email == request.auth.token.email
+        )
         && request.resource.data.fullName is string
         && request.resource.data.fullName.size() > 0
         && request.resource.data.fullName.size() <= 120
@@ -66,7 +107,18 @@ service cloud.firestore {
         && request.resource.data.details is string
         && request.resource.data.details.size() <= 3000
         && request.resource.data.source == 'website'
-        && request.resource.data.createdAt == request.time;
+        && request.resource.data.leadSource in ['website_contact', 'mortgage_calculator']
+        && request.resource.data.createdAt == request.time
+        && validMortgageCheck()
+        && (
+          request.resource.data.leadSource != 'mortgage_calculator' ||
+          (
+            request.resource.data.mortgageFollowupConsent == true
+            && request.resource.data.mortgageCheck is map
+            && request.resource.data.mortgageStage == 'initial_screening_completed'
+            && request.resource.data.mortgageDocumentStatus == 'requested'
+          )
+        );
 
       allow read: if viewer();
       allow update, delete: if admin();
