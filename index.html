@@ -784,7 +784,7 @@
                     <option value="אחר / לא בטוח">אחר / לא בטוח</option></select></label>
 <button type="button" id="ncGo">בדיקה</button>
 <div id="ncResult" aria-live="polite" hidden><p id="ncText"></p><button type="button" id="ncLead">השאירו פרטים לבדיקה</button></div>
-<small>הבדיקה היא אינדיקציה ראשונית בלבד ומניחה ריבית ממוצעת אחת לכל ההלוואה. היא אינה משקללת את כל מסלולי המשכנתא, הצמדות, שינויי ריבית ועמלות, ואינה ייעוץ או הבטחת חיסכון. ריבית הייחוס במחשבון היא 4.8% ויש לעדכן אותה ידנית מעת לעת לפי נתונים עדכניים. <a href="https://www.boi.org.il/information/interestrates/mortgage" target="_blank" rel="noopener noreferrer" class="underline">לנתוני הריבית באתר בנק ישראל</a>. ביצוע מיחזור מתומחר בנפרד.</small>
+<small>הבדיקה היא אינדיקציה ראשונית בלבד ומניחה ריבית ממוצעת אחת לכל ההלוואה. היא אינה משקללת מסלולים, הצמדות, שינויי ריבית או עמלות, ואינה הבטחת חיסכון. ערכי הייחוס הנוכחיים דורשים אישור מקצועי ואינם עדיין סנכרון דינמי של נתוני השוק. <a href="https://www.boi.org.il/information/interestrates/mortgage" target="_blank" rel="noopener noreferrer" class="underline">לנתוני הריבית באתר בנק ישראל</a>. ביצוע מיחזור מתומחר בנפרד.</small>
 </div></div></div>
 <script>
 (() => {
@@ -792,6 +792,7 @@
   const MIN_LEFT = 8, MIN_BALANCE = 300000, GAP = 0.5;
   const $ = (id) => document.getElementById(id);
   let summary = '';
+  let screeningSnapshot = null;
   const estimate = (bal, years, pay) => {
     const n = years * 12; let lo = 0, hi = 15;
     for (let i = 0; i < 50; i++) {
@@ -819,6 +820,18 @@
       text = 'המערכת לא זיהתה, לפי הנתונים שהזנתם, פוטנציאל ברור לחיסכון. אפשר להשאיר פרטים לבדיקה אנושית, ללא התחייבות וללא תשלום.';
     }
     $('ncText').textContent = text; $('ncLead').hidden = false;
+    const resultCode = result === 'פוטנציאל משמעותי' ? 'potential_for_review'
+      : result === 'כדאי לבדוק' ? 'needs_professional_review' : 'no_clear_potential_now';
+    screeningSnapshot = {
+      schemaVersion: 1,
+      engineVersion: 'screening-legacy-v1',
+      configurationStatus: 'requires_professional_confirmation',
+      checkedAt: new Date().toISOString(),
+      inputs: { originalAmount: amount, currentBalance: bal, originalYears: total, remainingYears: left, monthlyPayment: pay, bank: $('ncBank').value || '' },
+      calculation: { method: 'implied-rate-single-average-loan', estimatedAnnualRatePct: Number(rate.toFixed(4)), referenceRatePct: REF, minimumGapPct: GAP, minimumRemainingYears: MIN_LEFT, minimumBalance: MIN_BALANCE },
+      result: { code: resultCode, label: result, explanation: text },
+      limitations: ['האומדן מניח ריבית ממוצעת אחת לכל ההלוואה.', 'הבדיקה אינה מנתחת מסלולים, הצמדות, שינויי ריבית או עמלות פירעון מוקדם.', 'ערכי הייחוס הנוכחיים דורשים אישור מקצועי ואינם נתוני שוק דינמיים.']
+    };
     summary = `נתוני המחשבון: סכום מקורי ${amount}, יתרה ${bal}, תקופה ${total} שנים, נשארו ${left}, החזר ${pay}. ריבית משוערת ${rate.toFixed(2)}%. בנק: ${$('ncBank').value || 'לא צוין'}. תוצאה: ${result}`;
   };
   $('nc').addEventListener('input', () => { $('ncResult').hidden = true; });
@@ -830,6 +843,9 @@
     let box = form.querySelector('textarea');
     if (!box) { box = document.createElement('textarea'); box.rows = 4; form.prepend(box); }
     box.value = summary;
+    $('mortgageCheckData').value = JSON.stringify(screeningSnapshot || {});
+    $('mortgageFollowupConsentWrap').classList.remove('hidden');
+    $('mortgageFollowupConsent').required = true;
     $('fullName').focus();
   };
 })();
@@ -1029,9 +1045,16 @@ document.querySelectorAll('#nc output').forEach((o) => {
             <div class="bg-white border border-navy/10 rounded-3xl p-8 shadow-sm text-right">
               <h2 class="font-heebo font-extrabold text-2xl text-navy mb-1">השארת פרטים</h2>
               <p class="text-navy/65 text-sm mb-6">מלאו את הפרטים ושלחו פנייה ישירות למערכת הניהול. הפנייה תישמר ותהיה זמינה ליצחק ולמנהלים המורשים.</p>
-              <p class="text-navy/55 text-xs mb-5">לשליחת פנייה תתבקשו להתחבר באמצעות חשבון Google. לאחר השליחה תקבלו אישור שהפנייה נשמרה.</p>
+              <p class="text-navy/55 text-xs mb-5">בפנייה דרך מחשבון מחזור אין צורך בחשבון Google. פרטי הפנייה ונתוני הבדיקה יישמרו במערכת לאחר שליחת הטופס.</p>
 
               <form id="contactForm" class="space-y-4">
+                <input type="hidden" id="mortgageCheckData" value="" />
+                <div id="mortgageFollowupConsentWrap" class="hidden rounded-2xl border border-gold/40 bg-cream-warm p-4 text-sm text-navy">
+                  <label class="flex items-start gap-3 cursor-pointer" for="mortgageFollowupConsent">
+                    <input type="checkbox" id="mortgageFollowupConsent" class="mt-1 accent-[#1B3B5F]" />
+                    <span>אני מסכים/ה לשמירת הפרטים ונתוני המשכנתא שמסרתי לצורך בדיקת הפנייה, וליצירת קשר איתי בנוגע לבדיקה ולהזדמנויות עתידיות לבחינת מחזור. ידוע לי שאוכל לבקש להפסיק את המעקב.</span>
+                  </label>
+                </div>
                 <div class="grid sm:grid-cols-2 gap-4">
                   <div>
                     <label for="fullName" class="block text-sm font-heebo font-bold text-navy mb-1.5">שם מלא *</label>
