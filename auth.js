@@ -418,10 +418,9 @@ async function start() {
             throw authError;
           }
         } else {
-          if (mortgageCheck && !(appCheckReady && config.allowAnonymousMortgageSubmission === true)) {
-            showFeedback('הגשת פנייה ללא חשבון Google עדיין אינה מופעלת. בינתיים ניתן להמשיך באמצעות חשבון Google.');
-          }
-          showFeedback('כדי לשלוח פנייה רגילה יש להתחבר באמצעות חשבון Google.');
+          showFeedback(mortgageCheck
+            ? 'כדי לשמור את נתוני בדיקת המשכנתא, יש להתחבר באמצעות חשבון Google בשלב זה.'
+            : 'כדי לשלוח פנייה יש להתחבר באמצעות חשבון Google.');
           const credential = await login();
           user = credential?.user || auth.currentUser;
         }
