@@ -385,7 +385,7 @@ function processEmailRepliesLocked_() {
   for (let i=1;i<rows.length;i++) {
     const row = rowToObject_(rows[i]);
     if (row.kind !== 'upload' || row.status !== 'sent') continue;
-    const code = '[IW-DOC:' + row.requestCode + ']';
+    const code = 'IW-DOC-' + row.requestCode;
     const threads = GmailApp.search('in:anywhere has:attachment newer_than:30d subject:"' + code + '"',0,5);
     for (const thread of threads) {
       for (const msg of thread.getMessages()) {
@@ -452,7 +452,7 @@ function sendDocumentRemindersLocked_() {
 
 function buildBalanceRequestEmail_(session,token,isReminder) {
   const guide=bankGuide_(session.bank), uploadUrl=SITE_BASE+'/upload.html?token='+encodeURIComponent(token);
-  const code='[IW-DOC:'+session.requestCode+']';
+  const code='IW-DOC-'+session.requestCode;
   const owner=PropertiesService.getScriptProperties().getProperty('OWNER_EMAIL') || '';
   const replyUrl='mailto:'+encodeURIComponent(owner)+'?subject='+encodeURIComponent(code+' דוח יתרות לסילוק – '+session.customerName);
   const greeting=session.customerName?'שלום '+escapeHtml_(session.customerName)+',':'שלום רב,';
