@@ -106,11 +106,14 @@ function mortgageCheckSection(row){
 }
 function mortgageDocumentsSection(row,leadId){
  const docs=Array.isArray(row?.mortgageDocuments)?row.mortgageDocuments:[];
+ const docStatus=String(row?.mortgageDocumentStatus||'not_requested');
+ const statusLabels={not_requested:'טרם נשלחה בקשה',request_preparing:'מכין בקשת מסמך',requested:'ממתין לדוח מהלקוח',received:'הדוח התקבל',send_failed:'שליחת הבקשה נכשלה',saved_needs_sync:'המסמך נשמר וממתין לסנכרון'};
+ const statusChip='<div class="meta" style="margin:6px 0 10px">סטטוס מסמכים: <strong>'+esc(statusLabels[docStatus]||docStatus)+'</strong>'+(row?.mortgageDocumentRequestedAt?' · נשלח: '+esc(dateText(row.mortgageDocumentRequestedAt)):'')+'</div>';
  const size=v=>{const n=Number(v)||0;return n>=1048576?(n/1048576).toFixed(1)+'MB':Math.max(1,Math.round(n/1024))+'KB';};
  const rows=docs.slice().sort((a,b)=>(new Date(b.uploadedAt||0).getTime())-(new Date(a.uploadedAt||0).getTime())).map(d=>
   '<div class="item" style="margin-top:8px"><div class="itemtop"><div><div class="itemname">'+esc(d.fileName||'מסמך משכנתא')+'</div><div class="meta">'+esc(d.mimeType||'קובץ')+' · '+size(d.sizeBytes)+' · '+esc(dateText(d.uploadedAt))+'</div></div><span class="chip">התקבל</span></div><div class="actions" style="margin-top:8px"><button class="btn soft small" data-action="view-mortgage-document" data-id="'+esc(leadId)+'" data-fileid="'+esc(d.fileId||'')+'">צפייה / הורדה</button></div></div>'
  ).join('');
- return '<div class="section"><h3>מסמכים שהתקבלו ('+docs.length+')</h3>'+(rows||'<p class="meta">עדיין לא התקבל דוח יתרות. ניתן לשלוח ללקוח בקשה מתוך פעולות התיק.</p>')+'</div>';
+ return '<div class="section"><h3>מסמכים וסטטוס קבלה ('+docs.length+')</h3>'+statusChip+(rows||'<p class="meta">עדיין לא התקבל דוח יתרות. ניתן לשלוח ללקוח בקשה מתוך פעולות התיק.</p>')+'</div>';
 }
 let documentBridgeFrame=null,documentBridgeReady=false,documentBridgeWaiters=[],documentBridgePending=new Map();
 function documentServiceUrl(){return String(config.documentUploadServiceUrl||'').trim();}
@@ -157,7 +160,8 @@ async function sendMortgageBalanceRequest(id){
  if(!auth.currentUser)throw new Error('יש להתחבר מחדש למערכת הניהול.');
  const idToken=await auth.currentUser.getIdToken(true);
  const result=await callDocumentService('createBalanceRequest',{idToken,leadId:id});
- toast(result.message||'בקשת דוח היתרות נשלחה.');
+ toast(result.warning ? 'המייל נשלח, אך עדכון הכרטיס דורש בדיקה.' : (result.message||'בקשת דוח היתרות נשלחה.'));
+ if(result.warning)console.warn(result.warning);
  await renderDetail('lead',id);
 }
 async function viewMortgageDocument(leadId,fileId){
