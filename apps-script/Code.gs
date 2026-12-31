@@ -177,10 +177,42 @@ function sendBalanceRequestForRecord_(collectionName,leadId,lead,writeToken) {
   const bank=String(lead.bank||'').trim();
   if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))throw new Error('לא נמצאה בכרטיס הלקוח כתובת דוא״ל תקינה.');
   if(lead.mortgageDocumentStatus==='requested'&&lead.mortgageDocumentRequestCode) {
-    return {sent:false,alreadySent:true,requestCode:lead.mortgageDocumentRequestCode,message:'בקשת דוח יתרות כבר נשלחה ללקוח.'};
+    const requestedAt=new Date(lead.mortgageDocumentRequestedAt||0).getTime();
+    if(requestedAt&&Date.now()-requestedAt<REQUEST_TTL_DAYS*86400000) {
+      return {sent:false,alreadySent:true,requestCode:lead.mortgageDocumentRequestCode,message:'בקשת דוח יתרות כבר נשלחה ללקוח.'};
+    }
   }
   const active=findRecentRequest_(collectionName,leadId);
   if(active)return {sent:false,alreadySent:true,message:'בקשת דוח יתרות כבר נשלחה ללקוח לאחרונה.'};
+
+  // מניעת שליחה כפולה במקרה שהפנייה המקורית כבר קיבלה מייל לפני שהועברה ל-CRM.
+  if(collectionName==='crm_leads') {
+    const sourceId=String(lead.sourceInquiryId||lead.inquiryId||'');
+    if(sourceId) {
+      try {
+        const sourceResponse=firestoreRequest_('GET','leads/'+sourceId,null,writeToken);
+        const sourceLead=decodeFields_(sourceResponse.fields||{});
+        const sourceCode=String(sourceLead.mortgageDocumentRequestCode||'');
+        const sourceSentAt=new Date(sourceLead.mortgageDocumentRequestedAt||0).getTime();
+        if(sourceLead.mortgageDocumentStatus==='requested'&&sourceCode&&sourceSentAt&&Date.now()-sourceSentAt<REQUEST_TTL_DAYS*86400000) {
+          const syncNow=new Date().toISOString();
+          const syncPatch={
+            mortgageDocumentStatus:{stringValue:'requested'},
+            mortgageDocumentRequestedAt:{timestampValue:sourceLead.mortgageDocumentRequestedAt},
+            mortgageDocumentRequestCode:{stringValue:sourceCode},
+            updatedAt:{timestampValue:syncNow},
+            lastActivityAt:{timestampValue:syncNow},
+            lastActivitySummary:{stringValue:'בקשת דוח יתרות נשלחה כבר מהפנייה המקורית'}
+          };
+          firestorePatch_(path,syncPatch,Object.keys(syncPatch),writeToken);
+          addActivity_(leadId,'בקשת דוח יתרות כבר נשלחה מהפנייה המקורית','document_request','לא נשלח מייל נוסף. קוד בקשה: '+sourceCode,writeToken);
+          return {sent:false,alreadySent:true,requestCode:sourceCode,message:'בקשת הדוח כבר נשלחה לפנייה המקורית. לא נשלח מייל כפול.'};
+        }
+      } catch(sourceCheckError) {
+        if(String(sourceCheckError.message||'').indexOf('(404)')<0)throw sourceCheckError;
+      }
+    }
+  }
 
   const token=newToken_(),code=Utilities.getUuid().replace(/-/g,'').slice(0,12).toUpperCase(),created=new Date();
   const session={
