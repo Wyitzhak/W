@@ -104,6 +104,14 @@ function mortgageCheckSection(row){
  ].map(String).join('');
  return '<div class="section"><h3>בדיקת מחשבון מחזור</h3><div class="infogrid">'+items+'</div><p>'+esc(result.explanation||'')+'</p><p class="meta">נקודת ייחוס: '+esc(String(calc.referenceRatePct??'—'))+'% · פער סינון: '+esc(String(calc.minimumGapPct??'—'))+'% · נדרש אישור מקצועי לערכי הסינון: '+(check.configurationStatus==='requires_professional_confirmation'?'כן':'לא')+'</p></div>';
 }
+function mortgageActivitySection(row){
+ const events=Array.isArray(row?.mortgageActivityLog)?row.mortgageActivityLog:[];
+ if(!events.length)return '';
+ const html=events.slice().sort((a,b)=>(date(a.createdAt)?.getTime()||0)-(date(b.createdAt)?.getTime()||0)).map(event=>
+  '<div class="event"><strong>'+esc(event.message||event.type||'פעילות')+'</strong><small>מערכת המחשבון · '+esc(dateText(event.createdAt))+'</small>'+(event.note?'<p>'+esc(event.note)+'</p>':'')+'</div>'
+ ).join('');
+ return '<div class="section"><h3>היסטוריית תהליך</h3><div class="timeline">'+html+'</div></div>';
+}
 function mortgageDocumentsSection(row,leadId,collectionName='crm_leads'){
  const docs=Array.isArray(row?.mortgageDocuments)?row.mortgageDocuments:[];
  const docStatus=String(row?.mortgageDocumentStatus||'not_requested');
@@ -184,6 +192,7 @@ async function renderDetail(type,id){
   $('detail').innerHTML='<div class="detailtitle"><div><h2>'+esc(d.name)+'</h2><p>פנייה שהתקבלה · '+esc(dateText(row.createdAt))+'</p></div><span class="chip">פנייה חדשה</span></div>'+
    '<div class="section"><h3>פרטי הפנייה</h3><div class="infogrid">'+info('טלפון',d.phone)+info('דוא״ל',d.email)+info('נושא',d.topic)+info('בנק',d.bank)+'</div><p>'+esc(d.notes||d.details||'לא נוספה הערה.')+'</p></div>'+
    mortgageCheckSection(row)+
+   mortgageActivitySection(row)+
    mortgageDocumentsSection(row,id,'leads')+
    '<div class="section"><h3>פעולות</h3><div class="actions">'+actions+'</div><p class="meta">שמירה כליד יוצרת תיק לקוח אחד ומקשרת אותו לפנייה המקורית.</p></div>';
   return;
