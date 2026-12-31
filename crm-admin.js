@@ -76,6 +76,22 @@ function renderList(){
  }).join(''):'<div class="empty"><div><h3>אין רשומות להצגה</h3><p>לא נמצאו פריטים התואמים לחיפוש או לסינון.</p></div></div>';
 }
 function info(label,value){return '<div class="infocell"><div class="infolabel">'+label+'</div><div class="infovalue">'+esc(value||'לא צוין')+'</div></div>';}
+function mortgageCheckSection(row){
+ const check=row?.mortgageCheck;if(!check)return '';
+ const input=check.inputs||{},calc=check.calculation||{},result=check.result||{};
+ const money=v=>'₪'+Math.round(Number(v)||0).toLocaleString('he-IL');
+ const items=[
+  info('תוצאת בדיקה',result.label||result.code||'לא צוין'),
+  info('בנק',input.bank||row.bank||'לא צוין'),
+  info('יתרה נוכחית',money(input.currentBalance)),
+  info('החזר חודשי',money(input.monthlyPayment)),
+  info('תקופה שנותרה',(input.remainingYears||'—')+' שנים'),
+  info('ריבית משתמעת (אומדן)',Number(calc.estimatedAnnualRatePct||0).toFixed(2)+'%'),
+  info('גרסת מנוע',check.engineVersion||'לא צוין'),
+  info('מועד בדיקה',check.checkedAt?new Date(check.checkedAt).toLocaleString('he-IL'):'לא צוין')
+ ].map(String).join('');
+ return '<div class="section"><h3>בדיקת מחשבון מחזור</h3><div class="infogrid">'+items+'</div><p>'+esc(result.explanation||'')+'</p><p class="meta">נקודת ייחוס: '+esc(String(calc.referenceRatePct??'—'))+'% · פער סינון: '+esc(String(calc.minimumGapPct??'—'))+'% · נדרש אישור מקצועי לערכי הסינון: '+(check.configurationStatus==='requires_professional_confirmation'?'כן':'לא')+'</p></div>';
+}
 async function renderDetail(type,id){
  const row=getRow(type,id);
  if(!row){$('detail').innerHTML='<div class="empty"><div><h3>הרשומה אינה זמינה</h3><p>ייתכן שהנתונים השתנו. רעננו את הרשימה.</p></div></div>';return;}
@@ -85,6 +101,7 @@ async function renderDetail(type,id){
   const actions=state.canEdit?'<button class="btn gold" data-action="save-lead" data-id="'+esc(id)+'">שמירה כליד</button><button class="btn soft" data-action="archive" data-type="inbox" data-id="'+esc(id)+'">העברה לארכיון</button><button class="btn danger" data-action="trash" data-type="inbox" data-id="'+esc(id)+'">העברה לאשפה</button>':'<span class="status">מצב צפייה בלבד</span>';
   $('detail').innerHTML='<div class="detailtitle"><div><h2>'+esc(d.name)+'</h2><p>פנייה שהתקבלה · '+esc(dateText(row.createdAt))+'</p></div><span class="chip">פנייה חדשה</span></div>'+
    '<div class="section"><h3>פרטי הפנייה</h3><div class="infogrid">'+info('טלפון',d.phone)+info('דוא״ל',d.email)+info('נושא',d.topic)+info('בנק',d.bank)+'</div><p>'+esc(d.notes||d.details||'לא נוספה הערה.')+'</p></div>'+
+   mortgageCheckSection(row)+
    '<div class="section"><h3>פעולות</h3><div class="actions">'+actions+'</div><p class="meta">שמירה כליד יוצרת תיק לקוח אחד ומקשרת אותו לפנייה המקורית.</p></div>';
   return;
  }
@@ -104,6 +121,7 @@ async function renderDetail(type,id){
  const moreActions=state.canEdit?'<button class="btn soft" data-action="archive" data-type="lead" data-id="'+esc(id)+'">העברה לארכיון</button><button class="btn danger" data-action="trash" data-type="lead" data-id="'+esc(id)+'">העברה לאשפה</button>':'<span class="status">מצב צפייה בלבד</span>';
  $('detail').innerHTML='<div class="detailtitle"><div><h2>'+esc(d.name)+'</h2><p>תיק לקוח · נוצר '+esc(dateText(row.createdAt))+'</p></div><span class="chip">'+esc(statuses[row.status||'new'])+'</span></div>'+
   '<div class="section"><h3>פרטי הלקוח</h3><div class="infogrid">'+info('טלפון',d.phone)+info('דוא״ל',d.email)+info('בנק',d.bank)+info('נושא',d.topic)+'</div><div class="actions" style="margin-top:12px"><a class="btn soft" href="tel:'+esc(d.phone.replace(/[^+0-9]/g,''))+'">התקשרות</a>'+(state.canEdit?'<button class="btn line" data-action="email" data-id="'+esc(id)+'">העתקת מייל מעוצב</button>':'')+'</div></div>'+
+  mortgageCheckSection(row)+
   '<div class="section"><h3>ניהול התיק</h3>'+editForm+'</div>'+
   '<div class="section"><h3>היסטוריית טיפול</h3><div class="timeline">'+(acts.length?acts.map(a=>'<div class="event"><strong>'+esc(a.message||a.type||'פעילות')+'</strong><small>'+esc(a.actorEmail||'')+' · '+esc(dateText(a.createdAt))+'</small>'+(a.note?'<p>'+esc(a.note)+'</p>':'')+'</div>').join(''):'<p class="meta">עדיין לא תועדו פעולות בתיק.</p>')+'</div></div>'+
   '<div class="section"><h3>פעולות נוספות</h3><div class="actions">'+moreActions+'</div></div>';
@@ -418,7 +436,7 @@ async function saveLead(id){
  if(inquiry.savedLeadId){setView('leads');await renderDetail('lead',inquiry.savedLeadId);return;}
  const leadId='inquiry-'+id.replace(/[^a-zA-Z0-9_-]/g,'_'),leadRef=ref('crm_leads',leadId),existing=await F.getDoc(leadRef);
  const d=norm(inquiry),batch=F.writeBatch(db);
- if(!existing.exists())batch.set(leadRef,{inquiryId:id,sourceInquiryId:id,fullName:d.name,phone:d.phone,customerEmail:d.email,topic:d.topic,bank:d.bank==='לא צוין'?'':d.bank,notes:d.notes,details:d.details,status:'new',priority:'normal',assignedTo:'',nextAction:'יצירת קשר ראשוני',createdAt:stamp(),updatedAt:stamp(),lastActivityAt:stamp(),lastActivitySummary:'התיק נוצר מפנייה באתר'});
+ if(!existing.exists())batch.set(leadRef,{inquiryId:id,sourceInquiryId:id,fullName:d.name,phone:d.phone,customerEmail:d.email,topic:d.topic,bank:d.bank==='לא צוין'?'':d.bank,notes:d.notes,details:d.details,leadSource:inquiry.leadSource||'website_contact',mortgageCheck:inquiry.mortgageCheck||null,mortgageFollowupConsent:inquiry.mortgageFollowupConsent===true,mortgageFollowupConsentAt:inquiry.mortgageFollowupConsentAt||null,mortgageStage:inquiry.mortgageStage||null,mortgageDocumentStatus:inquiry.mortgageDocumentStatus||null,status:'new',priority:'normal',assignedTo:'',nextAction:inquiry.mortgageCheck?'השלמת דוח יתרות ובדיקת תיק':'יצירת קשר ראשוני',createdAt:stamp(),updatedAt:stamp(),lastActivityAt:stamp(),lastActivitySummary:'התיק נוצר מפנייה באתר'});
  batch.update(ref('leads',id),{savedLeadId:leadId,linkedLeadId:leadId,savedAt:stamp()});
  await batch.commit();
  if(!existing.exists())await addActivity(leadId,'נוצר תיק לקוח מפנייה באתר','created','פרטי הפנייה הועתקו לתיק הלקוח.');
