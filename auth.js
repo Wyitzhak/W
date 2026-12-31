@@ -332,7 +332,7 @@ async function start() {
     const overlay = document.createElement('div');
     overlay.dir = 'rtl';
     overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#1A314A;display:flex;align-items:center;justify-content:center;padding:1.5rem;font-family:Heebo,sans-serif';
-    overlay.innerHTML = '<div style="background:#FAF8F5;color:#1B3B5F;border-radius:24px;padding:2.5rem 1.5rem;max-width:22rem;width:100%;text-align:center"><h2 style="font-size:1.7rem;font-weight:800;margin:0 0 .5rem">ברוכים הבאים</h2><p style="margin:0 0 .75rem">יצחק וולף – ייעוץ וניהול משכנתאות</p><p style="font-size:.9rem;line-height:1.6;margin:0 0 1.5rem">אפשר לעיין באתר ללא התחברות. לשליחת פנייה דרך הטופס נדרשת כניסה עם חשבון Google.</p><button data-google style="width:100%;padding:.85rem;border-radius:999px;background:#1B3B5F;color:#fff;font-weight:700">כניסה עם גוגל</button><button data-guest style="width:100%;padding:.85rem;margin-top:.75rem;font-weight:700;text-decoration:underline">המשך לעיון באתר</button></div>';
+    overlay.innerHTML = '<div style="background:#FAF8F5;color:#1B3B5F;border-radius:24px;padding:2.5rem 1.5rem;max-width:22rem;width:100%;text-align:center"><h2 style="font-size:1.7rem;font-weight:800;margin:0 0 .5rem">ברוכים הבאים</h2><p style="margin:0 0 .75rem">יצחק וולף – ייעוץ וניהול משכנתאות</p><p style="font-size:.9rem;line-height:1.6;margin:0 0 1.5rem">אפשר לעיין באתר ללא התחברות. פנייה דרך מחשבון מחזור תישלח ללא צורך בחשבון Google; פניות רגילות עשויות לדרוש התחברות.</p><button data-google style="width:100%;padding:.85rem;border-radius:999px;background:#1B3B5F;color:#fff;font-weight:700">כניסה עם גוגל</button><button data-guest style="width:100%;padding:.85rem;margin-top:.75rem;font-weight:700;text-decoration:underline">המשך לעיון באתר</button></div>';
     document.body.appendChild(overlay);
 
     const close = () => {
@@ -361,6 +361,16 @@ async function start() {
     const topic = value('topic');
     const bank = value('bank') || value('ncBank');
     const notes = value('notes');
+    const mortgageCheckRaw = value('mortgageCheckData');
+    let mortgageCheck = null;
+    if (mortgageCheckRaw) {
+      try { mortgageCheck = JSON.parse(mortgageCheckRaw); }
+      catch { showFeedback('נתוני הבדיקה לא נקראו כראוי. חזרו למחשבון ובצעו בדיקה מחדש.', true); return; }
+      if (!document.getElementById('mortgageFollowupConsent')?.checked) {
+        showFeedback('כדי לשמור את נתוני המשכנתא ולהמשיך במעקב, יש לאשר את תנאי השמירה והפנייה.', true);
+        return;
+      }
+    }
 
     if (!fullName || !phone || !customerEmail) {
       showFeedback('נא למלא שם מלא, טלפון וכתובת דוא״ל.', true);
@@ -384,11 +394,23 @@ async function start() {
     try {
       let user = auth.currentUser;
       if (!user) {
-        showFeedback('כדי לשלוח פנייה יש להתחבר באמצעות חשבון Google.');
-        const credential = await login();
-        user = credential?.user || auth.currentUser;
+        if (mortgageCheck) {
+          try {
+            const credential = await A.signInAnonymously(auth);
+            user = credential?.user || auth.currentUser;
+          } catch (authError) {
+            if (authError?.code === 'auth/operation-not-allowed') {
+              throw new Error('שליחת פנייה מהמחשבון ללא Google עדיין אינה מופעלת. יש להפעיל Firebase Authentication > Anonymous ולהחיל את firestore.rules המעודכן.');
+            }
+            throw authError;
+          }
+        } else {
+          showFeedback('כדי לשלוח פנייה רגילה יש להתחבר באמצעות חשבון Google.');
+          const credential = await login();
+          user = credential?.user || auth.currentUser;
+        }
       }
-      if (!user) throw new Error('Google sign-in did not complete.');
+      if (!user) throw new Error('לא ניתן לאמת את הפנייה.');
 
       const details = [
         'שם מלא: ' + fullName,
@@ -399,7 +421,7 @@ async function start() {
         notes ? 'הערות ונתוני מחשבון: ' + notes : ''
       ].filter(Boolean).join('\n').slice(0, 2900);
 
-      await F.addDoc(F.collection(db, 'leads'), {
+      const leadRecord = {
         uid: user.uid,
         email: user.email || '',
         fullName,
@@ -410,14 +432,31 @@ async function start() {
         notes: notes || '',
         details,
         source: 'website',
+        leadSource: mortgageCheck ? 'mortgage_calculator' : 'website_contact',
         createdAt: F.serverTimestamp()
-      });
+      };
+      if (mortgageCheck) {
+        leadRecord.mortgageCheck = mortgageCheck;
+        leadRecord.mortgageFollowupConsent = true;
+        leadRecord.mortgageFollowupConsentAt = F.serverTimestamp();
+        leadRecord.mortgageStage = 'initial_screening_completed';
+        leadRecord.mortgageDocumentStatus = 'requested';
+      }
+      await F.addDoc(F.collection(db, 'leads'), leadRecord);
 
-      showFeedback('תודה ' + fullName + ', הפנייה נקלטה ונשמרה במערכת. צוות יצחק וולף יתחיל בבדיקה ראשונית ויחזור אליכם.');
+      showFeedback(mortgageCheck
+        ? 'תודה ' + fullName + ', נתוני המשכנתא ותוצאת הבדיקה נשמרו במערכת. נוכל להמשיך בבדיקת התיק לאחר קבלת דוח היתרות.'
+        : 'תודה ' + fullName + ', הפנייה נקלטה ונשמרה במערכת. צוות יצחק וולף יחזור אליכם.');
       form.reset();
+      const consentWrap = document.getElementById('mortgageFollowupConsentWrap');
+      if (consentWrap) consentWrap.classList.add('hidden');
+      const mortgageDataField = document.getElementById('mortgageCheckData');
+      if (mortgageDataField) mortgageDataField.value = '';
+      const consentField = document.getElementById('mortgageFollowupConsent');
+      if (consentField) { consentField.checked = false; consentField.required = false; }
     } catch (error) {
       console.error('Lead submission failed:', error);
-      showFeedback('לא הצלחנו לשמור את הפנייה. בדקו שהתחברתם עם Google ונסו שוב. אם הבעיה נמשכת, אפשר ליצור קשר בטלפון או בדוא״ל שמופיעים באתר.', true);
+      showFeedback(error?.message || 'לא הצלחנו לשמור את הפנייה. בדקו את החיבור ונסו שוב. אם הבעיה נמשכת, אפשר ליצור קשר בטלפון או בדוא״ל שמופיעים באתר.', true);
     } finally {
       if (submitButton) {
         submitButton.disabled = false;
