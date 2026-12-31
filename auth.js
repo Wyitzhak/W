@@ -406,8 +406,13 @@ async function start() {
 
     try {
       let user = auth.currentUser;
+      const anonymousSubmissionAllowed = appCheckReady && config.allowAnonymousMortgageSubmission === true;
+      if (user?.isAnonymous && !anonymousSubmissionAllowed) {
+        await A.signOut(auth);
+        user = null;
+      }
       if (!user) {
-        if (mortgageCheck && appCheckReady && config.allowAnonymousMortgageSubmission === true) {
+        if (mortgageCheck && anonymousSubmissionAllowed) {
           try {
             const credential = await A.signInAnonymously(auth);
             user = credential?.user || auth.currentUser;
