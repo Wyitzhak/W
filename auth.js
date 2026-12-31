@@ -26,6 +26,19 @@ async function start() {
   ]);
 
   const app = initializeApp(config);
+  let appCheckReady = false;
+  if (config.appCheckSiteKey) {
+    try {
+      const AC = await import(CDN + 'firebase-app-check.js');
+      AC.initializeAppCheck(app, {
+        provider: new AC.ReCaptchaV3Provider(config.appCheckSiteKey),
+        isTokenAutoRefreshEnabled: true
+      });
+      appCheckReady = true;
+    } catch (appCheckError) {
+      console.error('Firebase App Check initialization failed:', appCheckError);
+    }
+  }
   const auth = A.getAuth(app);
   const db = F.getFirestore(app);
 
@@ -394,17 +407,20 @@ async function start() {
     try {
       let user = auth.currentUser;
       if (!user) {
-        if (mortgageCheck) {
+        if (mortgageCheck && appCheckReady) {
           try {
             const credential = await A.signInAnonymously(auth);
             user = credential?.user || auth.currentUser;
           } catch (authError) {
             if (authError?.code === 'auth/operation-not-allowed') {
-              throw new Error('שליחת פנייה מהמחשבון ללא Google עדיין אינה מופעלת. יש להפעיל Firebase Authentication > Anonymous ולהחיל את firestore.rules המעודכן.');
+              throw new Error('שליחת פנייה כאורח עדיין אינה מופעלת. יש להפעיל Firebase Authentication > Anonymous ולהחיל את firestore.rules המעודכן.');
             }
             throw authError;
           }
         } else {
+          if (mortgageCheck && !appCheckReady) {
+            showFeedback('הגנת האבטחה להגשה ללא חשבון Google עדיין לא הוגדרה. בינתיים ניתן להמשיך באמצעות חשבון Google.');
+          }
           showFeedback('כדי לשלוח פנייה רגילה יש להתחבר באמצעות חשבון Google.');
           const credential = await login();
           user = credential?.user || auth.currentUser;
