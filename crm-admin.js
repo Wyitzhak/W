@@ -593,7 +593,23 @@ state.unsubs.push(F.onSnapshot(F.collection(db,'site_popups'),s=>{
  },e=>fail('לא ניתן לטעון את המודעות הקופצות. בדקו הרשאות Firestore.',e)));
   const p=state.prefs?.home||'dashboard';setView(p);
 }
-function refresh(){renderMetrics();fillFilters();if(state.view==='dashboard')renderDashboard();if(['inbox','leads'].includes(state.view))renderList();if(state.view==='tasks')renderTasks();if(state.view==='archive')renderArchive();if(state.view==='trash')renderTrash();}
+function refresh(){
+ renderMetrics();fillFilters();
+ if(state.view==='dashboard')renderDashboard();
+ if(['inbox','leads'].includes(state.view))renderList();
+ if(state.view==='tasks')renderTasks();
+ if(state.view==='archive')renderArchive();
+ if(state.view==='trash')renderTrash();
+ if(state.view==='leads'&&state.selectedType==='lead'&&state.selected){
+  const fresh=state.leads.find(x=>x.id===state.selected.id);
+  if(fresh){
+   const before=JSON.stringify(state.selected.mortgageDocuments||[]);
+   const after=JSON.stringify(fresh.mortgageDocuments||[]);
+   state.selected=fresh;
+   if(before!==after)renderDetail('lead',fresh.id).catch(e=>console.warn('document card refresh failed',e));
+  }
+ }
+}
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.go)));
 document.querySelectorAll('[data-metric]').forEach(b=>b.addEventListener('click',()=>{const v=b.dataset.metric;state.quickFilter=v==='today'||v==='overdue'||v==='unassigned'?v:'';setView(v==='inbox'?'inbox':v==='leads'||v==='unassigned'?'leads':'tasks');if(v==='unassigned')$('filterOwner').value='';if(['inbox','leads','unassigned'].includes(v))renderList();else renderTasks();}));
