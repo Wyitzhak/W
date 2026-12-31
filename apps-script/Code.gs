@@ -522,6 +522,21 @@ function detectAllowedFile_(bytes) {
 
 function persistDocumentToFirestore_(collectionName,leadId,file,activityMessage) {
   if(!['leads','crm_leads'].includes(collectionName))throw new Error('סוג רשומת מסמך לא תקין.');
+  appendDocumentToRecord_(collectionName,leadId,file,activityMessage);
+  // אם הפנייה המקורית כבר הומרה, מעתיקים את אותו מסמך גם לכרטיס ה-CRM.
+  const sourcePath=collectionName+'/'+leadId;
+  const current=firestoreRequest_('GET',sourcePath,null,null);
+  const record=decodeFields_(current.fields||{});
+  if(collectionName==='leads') {
+    const crmId=String(record.savedLeadId||record.linkedLeadId||'');
+    if(crmId)appendDocumentToRecord_('crm_leads',crmId,file,activityMessage);
+  } else {
+    const inquiryId=String(record.sourceInquiryId||record.inquiryId||'');
+    if(inquiryId)appendDocumentToRecord_('leads',inquiryId,file,activityMessage);
+  }
+}
+
+function appendDocumentToRecord_(collectionName,leadId,file,activityMessage) {
   const path=collectionName+'/'+leadId;
   const current=firestoreRequest_('GET',path,null,null);
   const fields=current.fields||{};
@@ -537,13 +552,17 @@ function persistDocumentToFirestore_(collectionName,leadId,file,activityMessage)
     lastActivityAt:{timestampValue:now},
     lastActivitySummary:{stringValue:activityMessage}
   };
-  if(collectionName==='leads'){
+  if(collectionName==='leads') {
     const history=Array.isArray(decodeValue_(fields.mortgageActivityLog))?decodeValue_(fields.mortgageActivityLog):[];
-    history.push({type:'document_received',message:'דוח יתרות התקבל',note:activityMessage+': '+file.fileName,createdAt:now});
+    if(!history.some(x=>x.type==='document_received'&&x.note&&String(x.note).includes(file.fileName))) {
+      history.push({type:'document_received',message:'דוח יתרות התקבל',note:activityMessage+': '+file.fileName,createdAt:now});
+    }
     patch.mortgageActivityLog=encodeValue_(history);
   }
   firestorePatch_(path,patch,Object.keys(patch),null);
-  if(collectionName==='crm_leads')addActivity_(leadId,'דוח יתרות התקבל','document_received',activityMessage+': '+file.fileName+' ('+Math.round(file.sizeBytes/1024)+'KB)',null);
+  if(collectionName==='crm_leads') {
+    addActivity_(leadId,'דוח יתרות התקבל','document_received',activityMessage+': '+file.fileName+' ('+Math.round(file.sizeBytes/1024)+'KB)',null);
+  }
 }
 function addActivity_(leadId,message,type,note,idToken) {
   const id=Utilities.getUuid().replace(/-/g,'');
