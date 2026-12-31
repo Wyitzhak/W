@@ -59,11 +59,27 @@ function setupUploadService() {
     spreadsheetId = ss.getId();
     p.setProperty('REQUESTS_SHEET_ID', spreadsheetId);
   }
+  const sheetFile = DriveApp.getFileById(spreadsheetId);
+  if (sheetFile.getSharingAccess() !== DriveApp.Access.PRIVATE) {
+    throw new Error('גיליון מעקב בקשות המסמכים אינו פרטי. אין להמשיך לפני הסרת שיתוף ציבורי.');
+  }
+  sheetFile.setShareableByEditors(false);
   if (!p.getProperty('OWNER_EMAIL')) {
     const email = Session.getEffectiveUser().getEmail();
     if (email) p.setProperty('OWNER_EMAIL', email);
   }
   return { status:'ready', folderId:folderId, spreadsheetId:spreadsheetId, ownerEmail:p.getProperty('OWNER_EMAIL') || 'חסר' };
+}
+
+/** מריצים פעם אחת כדי לאשר שליחת מיילים דרך Gmail של בעל הסקריפט. */
+function authorizeMailService() {
+  return { status:'authorized', remainingDailyQuota:MailApp.getRemainingDailyQuota() };
+}
+
+/** הרשאה זו נדרשת רק אם רוצים לקלוט קבצים מצורפים מתשובות Gmail באופן אוטומטי. */
+function authorizeGmailReplyImport() {
+  const sample = GmailApp.search('in:anywhere has:attachment newer_than:1d',0,1);
+  return { status:'authorized', sampleThreadsFound:sample.length, note:'הקוד מעבד רק הודעות עם קוד בקשה ייחודי ושולח תואם.' };
 }
 
 /** בדיקת גישה ל-Firestore מחשבון Google שמפעיל את הסקריפט. */
@@ -132,10 +148,6 @@ function createBalanceRequest(payload) {
   };
   appendSession_(session);
 
-  if (MailApp.getRemainingDailyQuota() < 1) {
-    updateSessionStatus_(code,'send_failed');
-    throw new Error('מכסת שליחת המיילים היומית הסתיימה. ניתן לנסות שוב מחר.');
-  }
   const mail = buildBalanceRequestEmail_(session, token, false);
   if (MailApp.getRemainingDailyQuota() < 1) {
     updateSessionStatus_(code,'send_failed');
@@ -277,14 +289,20 @@ function sendDocumentReminders() {
     const reminder = Object.assign({},row,{
       tokenHash:tokenHash_(token),sessionId:code,requestCode:code,
       createdAt:created.toISOString(),expiresAt:new Date(created.getTime()+REQUEST_TTL_DAYS*86400000).toISOString(),
-      status:'sent',reminderSentAt:'',processedMessageIds:''
+      status:'preparing',reminderSentAt:created.toISOString(),processedMessageIds:''
     });
     appendSession_(reminder);
     const mail = buildBalanceRequestEmail_(reminder,token,true);
-    MailApp.sendEmail({to:row.customerEmail,subject:mail.subject,body:mail.text,htmlBody:mail.html,
-      replyTo:PropertiesService.getScriptProperties().getProperty('OWNER_EMAIL') || undefined,
-      name:'יצחק וולף – ייעוץ וניהול משכנתאות'});
-    setCellByHeader_(i+1,'reminderSentAt',new Date().toISOString());
+    try {
+      MailApp.sendEmail({to:row.customerEmail,subject:mail.subject,body:mail.text,htmlBody:mail.html,
+        replyTo:PropertiesService.getScriptProperties().getProperty('OWNER_EMAIL') || undefined,
+        name:'יצחק וולף – ייעוץ וניהול משכנתאות'});
+      updateSessionStatus_(code,'sent');
+      setCellByHeader_(i+1,'reminderSentAt',created.toISOString());
+    } catch (error) {
+      updateSessionStatus_(code,'send_failed');
+      console.error('Document reminder failed: ' + String(error.message || error));
+    }
   }
 }
 
@@ -421,9 +439,15 @@ function getLeadFolder_(leadId,name) {
   if(root.getSharingAccess()!==DriveApp.Access.PRIVATE)throw new Error('תיקיית המסמכים הראשית אינה פרטית.');
   const folderName=leadId+' – '+sanitizeFileName_(name||'לקוח').slice(0,45);
   const it=root.getFoldersByName(folderName);
-  if(it.hasNext())return it.next();
+  if(it.hasNext()){
+    const existing=it.next();
+    if(existing.getSharingAccess()!==DriveApp.Access.PRIVATE)throw new Error('תיקיית הלקוח אינה פרטית.');
+    existing.setShareableByEditors(false);
+    return existing;
+  }
   const folder=root.createFolder(folderName);
   folder.setShareableByEditors(false);
+  if(folder.getSharingAccess()!==DriveApp.Access.PRIVATE)throw new Error('לא ניתן ליצור תיקיית לקוח פרטית.');
   return folder;
 }
 function requestsSheet_() {
@@ -477,7 +501,11 @@ function sendReceiptEmail_(to,name,fileName) {
   if(!to||MailApp.getRemainingDailyQuota()<1)return;
   const greeting=name?'שלום '+escapeHtml_(name)+',':'שלום רב,';
   const html='<div dir="rtl" style="font-family:Arial,sans-serif;color:#1B3B5F;line-height:1.8"><h2>המסמך התקבל בהצלחה</h2><p>'+greeting+'</p><p>קיבלנו את המסמך <strong>'+escapeHtml_(fileName)+'</strong>. הוא נשמר באופן פרטי ויצורף לתיק שלך לבדיקה.</p><p>בברכה,<br>יצחק וולף – ייעוץ וניהול משכנתאות</p></div>';
-  MailApp.sendEmail({to:to,subject:'אישור קבלת מסמך – יצחק וולף',body:'המסמך התקבל: '+fileName,htmlBody:html,name:'יצחק וולף – ייעוץ וניהול משכנתאות'});
+  try {
+    MailApp.sendEmail({to:to,subject:'אישור קבלת מסמך – יצחק וולף',body:'המסמך התקבל: '+fileName,htmlBody:html,name:'יצחק וולף – ייעוץ וניהול משכנתאות'});
+  } catch (error) {
+    console.error('Receipt email failed; document remains stored: ' + String(error.message || error));
+  }
 }
 function notifyOwnerSyncIssue_(session,error){
   const owner=PropertiesService.getScriptProperties().getProperty('OWNER_EMAIL');
