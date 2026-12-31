@@ -146,11 +146,14 @@ function processPendingBalanceRequests() {
   if(!lock.tryLock(1000))return;
   try {
     let processed=0,failed=0;
-    ['leads','crm_leads'].forEach(collectionName=>{
-      listCollectionRecords_(collectionName).forEach(item=>{
+    const maxPerRun=10;
+    for(const collectionName of ['leads','crm_leads']) {
+      const pending=queryQueuedMortgageRecords_(collectionName,25);
+      for(const item of pending) {
+        if(processed+failed>=maxPerRun)break;
         const lead=item.data;
-        if(lead.leadSource!=='mortgage_calculator'||lead.mortgageFollowupConsent!==true||lead.mortgageDocumentStatus!=='queued')return;
-        if(collectionName==='leads'&&(lead.savedLeadId||lead.linkedLeadId))return;
+        if(lead.leadSource!=='mortgage_calculator'||lead.mortgageFollowupConsent!==true||lead.mortgageDocumentStatus!=='queued')continue;
+        if(collectionName==='leads'&&(lead.savedLeadId||lead.linkedLeadId))continue;
         try {
           const result=sendBalanceRequestForRecord_(collectionName,item.id,lead,null);
           if(result.sent)processed++;
@@ -158,8 +161,9 @@ function processPendingBalanceRequests() {
           failed++;
           console.error('Automatic document request failed for '+collectionName+'/'+item.id+': '+String(error.message||error));
         }
-      });
-    });
+      }
+      if(processed+failed>=maxPerRun)break;
+    }
     return {processed:processed,failed:failed};
   } finally { lock.releaseLock(); }
 }
@@ -292,6 +296,21 @@ function sendBalanceRequestForRecord_(collectionName,leadId,lead,writeToken) {
     warning='המייל נשלח, אך עדכון כרטיס הלקוח דורש בדיקה: '+String(error.message||error).slice(0,180);
   }
   return {sent:true,to:email,requestCode:code,message:'בקשת דוח היתרות נשלחה ללקוח.',warning:warning};
+}
+
+/** שאילתת Firestore ממוקדת שמחזירה רק פניות הממתינות לבקשת דוח. */
+function queryQueuedMortgageRecords_(collectionName,limit) {
+  const response=firestoreRequest_('POST',':runQuery',{
+    structuredQuery:{
+      from:[{collectionId:collectionName}],
+      where:{fieldFilter:{field:{fieldPath:'mortgageDocumentStatus'},op:'EQUAL',value:{stringValue:'queued'}}},
+      limit:Math.max(1,Math.min(Number(limit)||25,100))
+    }
+  },null);
+  return (Array.isArray(response)?response:[]).filter(x=>x.document).map(x=>{
+    const name=String(x.document.name||'');
+    return {id:name.split('/').pop(),data:decodeFields_(x.document.fields||{})};
+  });
 }
 
 /** מחזיר את כל המסמכים בקולקציה, עם מעבר על כל עמודי Firestore. */
@@ -545,7 +564,8 @@ function verifyFirebaseIdToken_(idToken) {
   return {email:String(user.email||'').toLowerCase(),uid:user.localId,emailVerified:user.emailVerified};
 }
 function firestoreRequest_(method,path,body,idToken) {
-  const url='https://firestore.googleapis.com/v1/projects/'+FIREBASE_PROJECT_ID+'/databases/(default)/documents/'+path;
+  const documentBase='https://firestore.googleapis.com/v1/projects/'+FIREBASE_PROJECT_ID+'/databases/(default)/documents';
+  const url=documentBase+(String(path).charAt(0)===':'?path:'/'+path);
   const options={method:method.toLowerCase(),headers:{Authorization:'Bearer '+(idToken||ScriptApp.getOAuthToken())},muteHttpExceptions:true};
   if(body){options.contentType='application/json';options.payload=JSON.stringify(body);}
   const r=UrlFetchApp.fetch(url,options),status=r.getResponseCode();
