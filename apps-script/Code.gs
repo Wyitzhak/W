@@ -284,16 +284,17 @@ function createPreviewToken(payload) {
   const idToken = String(payload.idToken || '');
   const leadId = String(payload.leadId || '');
   const fileId = String(payload.fileId || '');
+  const collectionName = ['leads','crm_leads'].includes(String(payload.collectionName||'')) ? String(payload.collectionName) : 'crm_leads';
   if (!idToken || !/^[A-Za-z0-9_-]{8,150}$/.test(leadId) || !/^[A-Za-z0-9_-]{10,150}$/.test(fileId)) throw new Error('פרטי הצפייה אינם תקינים.');
   verifyFirebaseIdToken_(idToken);
-  const doc = firestoreRequest_('GET','crm_leads/' + leadId,null,idToken);
+  const doc = firestoreRequest_('GET',collectionName + '/' + leadId,null,idToken);
   const lead = decodeFields_(doc.fields || {});
   const files = Array.isArray(lead.mortgageDocuments) ? lead.mortgageDocuments : [];
   if (!files.some(x => String(x.fileId || '') === fileId)) throw new Error('המסמך אינו משויך לכרטיס הלקוח או שאין הרשאה לצפות בו.');
   const token = newToken_(), code = Utilities.getUuid().replace(/-/g,'').slice(0,12);
   const now = new Date();
   appendSession_({
-    kind:'preview', tokenHash:tokenHash_(token), sessionId:code, leadId:leadId, leadCollection:'crm_leads',
+    kind:'preview', tokenHash:tokenHash_(token), sessionId:code, leadId:leadId, leadCollection:collectionName,
     customerEmail:'', customerName:'', bank:'', createdAt:now.toISOString(),
     expiresAt:new Date(now.getTime()+PREVIEW_TTL_MINUTES*60000).toISOString(),
     status:'ready', requestCode:code, fileId:fileId, fileName:'', mimeType:'',
