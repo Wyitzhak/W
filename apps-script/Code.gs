@@ -73,15 +73,7 @@ function setupUploadService() {
   }
   // בקשת הרשאת שליחת דוא"ל בזמן ההתקנה, לפני שהלקוח הראשון ייכנס לתהליך.
   const remainingDailyQuota=MailApp.getRemainingDailyQuota();
-  // תור בקשות הדוח פועל אוטומטית כל 15 דקות; תזכורת אחת נשלחת לאחר 48 שעות.
-  const triggers=ScriptApp.getProjectTriggers();
-  if(!triggers.some(x=>x.getHandlerFunction()==='processPendingBalanceRequests')) {
-    ScriptApp.newTrigger('processPendingBalanceRequests').timeBased().everyMinutes(15).create();
-  }
-  if(!triggers.some(x=>x.getHandlerFunction()==='sendDocumentReminders')) {
-    ScriptApp.newTrigger('sendDocumentReminders').timeBased().everyDays(1).atHour(10).create();
-  }
-  return { status:'ready', folderId:folderId, spreadsheetId:spreadsheetId, ownerEmail:p.getProperty('OWNER_EMAIL') || 'חסר', remainingDailyMailQuota:remainingDailyQuota, automaticRequestQueue:true, automaticReminder:true };
+  return { status:'ready', folderId:folderId, spreadsheetId:spreadsheetId, ownerEmail:p.getProperty('OWNER_EMAIL') || 'חסר', remainingDailyMailQuota:remainingDailyQuota, automationEnabled:false, note:'האוטומציה תופעל רק לאחר שכתובת שירות ההעלאה הוגדרה ופורסמה באתר.' };
 }
 
 /** מריצים פעם אחת כדי לאשר שליחת מיילים דרך Gmail של בעל הסקריפט. */
@@ -93,6 +85,13 @@ function authorizeMailService() {
 function authorizeGmailReplyImport() {
   const sample = GmailApp.search('in:anywhere has:attachment newer_than:1d',0,1);
   return { status:'authorized', sampleThreadsFound:sample.length, note:'הקוד מעבד רק הודעות עם קוד בקשה ייחודי ושולח תואם.' };
+}
+
+/** מפעילים רק אחרי שכתובת ה-Web App הוגדרה ב-firebase-config.js והאתר פורסם. */
+function activateDocumentAutomation() {
+  const requestQueue=enablePendingBalanceRequests();
+  const reminders=enableDocumentReminders();
+  return {status:'enabled',requestQueue:requestQueue,reminders:reminders};
 }
 
 /** בדיקת גישה ל-Firestore מחשבון Google שמפעיל את הסקריפט. */
