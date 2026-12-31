@@ -804,10 +804,28 @@
   $('ncGo').onclick = () => {
     const [amount, bal, total, left, pay] = ['ncAmount','ncBalance','ncTotal','ncLeft','ncPay'].map((id) => Number($(id).value));
     $('ncResult').hidden = false;
-    const fail = (t) => { $('ncText').textContent = t; $('ncLead').hidden = true; };
-    if (!(amount > 0 && bal > 0 && total > 0 && left > 0 && pay > 0)) return fail('נא למלא את כל חמשת השדות.');
+    const fail = (t, estimatedRate = 0) => {
+      const bank = $('ncBank').value || '';
+      const safe = value => Number.isFinite(value) ? value : 0;
+      $('ncText').textContent = 'נדרש מידע נוסף — ' + t;
+      $('ncLead').hidden = false;
+      $('ncLead').textContent = 'שליחת הפרטים לבדיקה';
+      screeningSnapshot = {
+        schemaVersion: 1,
+        engineVersion: 'screening-legacy-v1',
+        configurationStatus: 'requires_professional_confirmation',
+        checkedAt: new Date().toISOString(),
+        inputs: { originalAmount: safe(amount), currentBalance: safe(bal), originalYears: safe(total), remainingYears: safe(left), monthlyPayment: safe(pay), bank },
+        calculation: { method: 'implied-rate-single-average-loan', estimatedAnnualRatePct: safe(estimatedRate), referenceRatePct: REF, minimumGapPct: GAP, minimumRemainingYears: MIN_LEFT, minimumBalance: MIN_BALANCE },
+        result: { code: 'needs_more_information', label: 'נדרש מידע נוסף', explanation: t },
+        limitations: ['הנתונים אינם מספיקים או אינם עקביים לחישוב ראשוני אמין.', 'לא בוצע ניתוח לפי מסלולי המשכנתא.']
+      };
+      summary = 'נתוני מחשבון מחזור: סכום מקורי ' + amount + ', יתרה ' + bal + ', תקופה ' + total + ' שנים, נשארו ' + left + ', החזר ' + pay + '. בנק: ' + (bank || 'לא צוין') + '. תוצאה: נדרש מידע נוסף.';
+    };
+    if (!(amount > 0 && bal > 0 && total > 0 && left > 0 && pay > 0)) return fail('יש להשלים את הנתונים או לוודא שהם תקינים.');
     const rate = estimate(bal, left, pay);
-    if (left > total || bal > amount * 1.5 || pay * left * 12 < bal || rate > 14.9) return fail('הנתונים לא מסתדרים זה עם זה. בדקו את היתרה, השנים וההחזר.');
+    if (left > total || bal > amount * 1.5 || pay * left * 12 < bal || rate > 14.9) return fail('הנתונים אינם מתיישבים זה עם זה. נדרש בירור לפני מתן אינדיקציה.', rate);
+    if (!$('ncBank').value || $('ncBank').value === 'אחר / לא בטוח') return fail('לא זוהה הבנק שבו מתנהלת המשכנתא. ניתן לשלוח את הפרטים ונשלים את המידע בהמשך.', rate);
     let result, text;
     if (left >= MIN_LEFT && bal >= MIN_BALANCE && rate >= REF + GAP) {
       result = 'פוטנציאל משמעותי';
@@ -834,7 +852,7 @@
     };
     summary = `נתוני המחשבון: סכום מקורי ${amount}, יתרה ${bal}, תקופה ${total} שנים, נשארו ${left}, החזר ${pay}. ריבית משוערת ${rate.toFixed(2)}%. בנק: ${$('ncBank').value || 'לא צוין'}. תוצאה: ${result}`;
   };
-  $('nc').addEventListener('input', () => { $('ncResult').hidden = true; });
+  $('nc').addEventListener('input', () => { $('ncResult').hidden = true; screeningSnapshot = null; });
   $('ncLead').onclick = () => {
     document.querySelector('[data-nav="contact"]').click();
     const form = document.querySelector('#view-contact form');
