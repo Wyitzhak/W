@@ -71,7 +71,17 @@ function setupUploadService() {
     const email = Session.getEffectiveUser().getEmail();
     if (email) p.setProperty('OWNER_EMAIL', email);
   }
-  return { status:'ready', folderId:folderId, spreadsheetId:spreadsheetId, ownerEmail:p.getProperty('OWNER_EMAIL') || 'חסר' };
+  // בקשת הרשאת שליחת דוא"ל בזמן ההתקנה, לפני שהלקוח הראשון ייכנס לתהליך.
+  const remainingDailyQuota=MailApp.getRemainingDailyQuota();
+  // תור בקשות הדוח פועל אוטומטית כל 15 דקות; תזכורת אחת נשלחת לאחר 48 שעות.
+  const triggers=ScriptApp.getProjectTriggers();
+  if(!triggers.some(x=>x.getHandlerFunction()==='processPendingBalanceRequests')) {
+    ScriptApp.newTrigger('processPendingBalanceRequests').timeBased().everyMinutes(15).create();
+  }
+  if(!triggers.some(x=>x.getHandlerFunction()==='sendDocumentReminders')) {
+    ScriptApp.newTrigger('sendDocumentReminders').timeBased().everyDays(1).atHour(10).create();
+  }
+  return { status:'ready', folderId:folderId, spreadsheetId:spreadsheetId, ownerEmail:p.getProperty('OWNER_EMAIL') || 'חסר', remainingDailyMailQuota:remainingDailyQuota, automaticRequestQueue:true, automaticReminder:true };
 }
 
 /** מריצים פעם אחת כדי לאשר שליחת מיילים דרך Gmail של בעל הסקריפט. */
