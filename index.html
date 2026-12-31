@@ -838,8 +838,9 @@
       text = 'המערכת לא זיהתה, לפי הנתונים שהזנתם, פוטנציאל ברור לחיסכון. אפשר להשאיר פרטים לבדיקה אנושית, ללא התחייבות וללא תשלום.';
     }
     $('ncText').textContent = text; $('ncLead').hidden = false;
-    const resultCode = result === 'פוטנציאל משמעותי' ? 'potential_for_review'
-      : result === 'כדאי לבדוק' ? 'needs_professional_review' : 'no_clear_potential_now';
+    const resultCode = result === 'לא זוהה' ? 'no_clear_potential_now' : 'potential_for_review';
+    const potentialLevel = result === 'פוטנציאל משמעותי' ? 'stronger_screening_signal'
+      : result === 'כדאי לבדוק' ? 'initial_screening_signal' : 'none';
     screeningSnapshot = {
       schemaVersion: 1,
       engineVersion: 'screening-legacy-v1',
@@ -847,7 +848,7 @@
       checkedAt: new Date().toISOString(),
       inputs: { originalAmount: amount, currentBalance: bal, originalYears: total, remainingYears: left, monthlyPayment: pay, bank: $('ncBank').value || '' },
       calculation: { method: 'implied-rate-single-average-loan', estimatedAnnualRatePct: Number(rate.toFixed(4)), referenceRatePct: REF, minimumGapPct: GAP, minimumRemainingYears: MIN_LEFT, minimumBalance: MIN_BALANCE },
-      result: { code: resultCode, label: result, explanation: text },
+      result: { code: resultCode, label: result, potentialLevel, explanation: text },
       limitations: ['האומדן מניח ריבית ממוצעת אחת לכל ההלוואה.', 'הבדיקה אינה מנתחת מסלולים, הצמדות, שינויי ריבית או עמלות פירעון מוקדם.', 'ערכי הייחוס הנוכחיים דורשים אישור מקצועי ואינם נתוני שוק דינמיים.']
     };
     summary = `נתוני המחשבון: סכום מקורי ${amount}, יתרה ${bal}, תקופה ${total} שנים, נשארו ${left}, החזר ${pay}. ריבית משוערת ${rate.toFixed(2)}%. בנק: ${$('ncBank').value || 'לא צוין'}. תוצאה: ${result}`;
