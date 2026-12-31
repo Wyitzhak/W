@@ -416,12 +416,14 @@ function processEmailRepliesLocked_() {
           try { savedFiles.push(saveBlobForSession_(row,attachment,'email')); } catch (e) { console.warn('Rejected attachment: '+e.message); }
         }
         if (!savedFiles.length) continue;
+        updateSessionUploaded_(row.requestCode,savedFiles[0]);
+        let syncFailed=false;
         savedFiles.forEach(file => {
           try { persistDocumentToFirestore_(row.leadCollection||'crm_leads',row.leadId,file,'התקבל מסמך מהלקוח במייל חוזר'); }
-          catch (error) { notifyOwnerSyncIssue_(row,error); }
+          catch (error) { syncFailed=true;notifyOwnerSyncIssue_(row,error); }
         });
-        updateSessionStatus_(row.requestCode,'uploaded');
-        expireOtherUploadSessions_(row.leadId,row.requestCode,row.leadCollection||'crm_leads');
+        updateSessionStatus_(row.requestCode,syncFailed?'saved_needs_sync':'uploaded');
+        if(!syncFailed)expireOtherUploadSessions_(row.leadId,row.requestCode,row.leadCollection||'crm_leads');
         appendProcessedMessageId_(row.requestCode,msg.getId());
         sendReceiptEmail_(row.customerEmail,row.customerName,savedFiles.map(x=>x.fileName).join(', '));
         break;
