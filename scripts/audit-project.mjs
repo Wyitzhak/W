@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 const failures=[],passed=[];
 const read=p=>{try{return readFileSync(p,'utf8')}catch(e){failures.push('Missing '+p+': '+e.message);return ''}};
 const ok=(v,m)=>v?passed.push(m):failures.push(m);
-const site=read('index.html'),admin=read('admin.html'),crm=read('crm-admin.js'),auth=read('auth.js'),rules=read('firestore.rules'),config=read('firebase-config.js'),workflow=read('.github/workflows/pages.yml');
+const site=read('index.html'),admin=read('admin.html'),crm=read('crm-admin.js'),auth=read('auth.js'),rules=read('firestore.rules'),config=read('firebase-config.js'),workflow=read('.github/workflows/pages.yml'),docService=read('apps-script/Code.gs'),uploadPage=read('upload.html'),docManifest=read('apps-script/appsscript.json');
 function parseModule(source,label){
  try{
   const stripped=source.replace(/^\s*import\s+\{[^}]+\}\s+from\s+['"][^'"]+['"];?\s*/m,'');
@@ -17,6 +17,7 @@ function duplicateIds(html){
 }
 parseModule(crm,'crm-admin.js');
 parseModule(auth,'auth.js');
+parseModule(docService,'apps-script/Code.gs');
 const scripts=[...site.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
 let inline=0;
 for(const s of scripts){
@@ -78,6 +79,16 @@ ok(site.includes("wTrack.addEventListener('wheel'")&&site.includes("event.deltaY
 ok(site.includes("station.setAttribute('aria-pressed', String(active))")&&site.includes("event.key === 'ArrowDown'")&&site.includes("event.key === 'ArrowUp'")&&site.includes("point.addEventListener('click'"),'Homepage W and vertical year points support active state, click and keyboard navigation');
 ok(site.includes('yearCopyTrack.style.transform = `translate3d(0, ${-value * viewportHeight}px, 0)`')&&site.includes('positionYearCopy(pos)')&&site.includes('Math.round(pos)'),'Homepage long year text scrolls continuously in sync with the animated W marker');
 
+
+ok(docService.includes('function processPendingBalanceRequests()')&&docService.includes("mortgageDocumentStatus!=='queued'")&&auth.includes("mortgageDocumentStatus = 'queued'"),'Every consented mortgage calculator lead is queued for automatic report request');
+ok(docService.includes('function sendBalanceRequestForRecord_')&&docService.includes('bankGuide_(session.bank)')&&docService.includes('העלאת הדוח באתר')&&docService.includes('שליחת הדוח במייל חוזר'),'Automatic report request emails include bank-specific guidance and both submission methods');
+ok(docService.includes('function uploadDocument(token, form)')&&docService.includes('MAX_FILE_BYTES')&&docService.includes('detectAllowedFile_')&&docService.includes('tokenHash_'),'Document upload validates one-time tokens, file signatures and maximum file size');
+ok(docService.includes('DriveApp.Access.PRIVATE')&&docService.includes('setShareableByEditors(false)')&&docService.includes('getSharingAccess()'),'Drive folders and files are guarded against public sharing');
+ok(docService.includes('persistDocumentToFirestore_(collectionName')&&docService.includes('mortgageDocuments')&&crm.includes('mortgageDocumentsSection(row,id,\'leads\')'),'Uploaded documents are linked to the original inquiry and displayed in CRM');
+ok(crm.includes('createPreviewToken')&&docService.includes('function createPreviewToken(payload)')&&docService.includes('PREVIEW_TTL_MINUTES'),'CRM document previews use short-lived authorized links');
+ok(docService.includes('function processEmailReplies()')&&docService.includes('extractEmail_(msg.getFrom())')&&docManifest.includes('gmail.readonly'),'Optional email attachment import verifies the sender and requests read-only Gmail access');
+ok(uploadPage.includes('documentUploadServiceUrl')&&workflow.includes('cp upload.html public/upload.html'),'The branded customer upload page is published by GitHub Pages');
+ok(config.includes('documentUploadServiceUrl')&&config.includes('allowAnonymousMortgageSubmission: false'),'Apps Script URL can be configured without enabling anonymous Firebase submissions');
 
 console.log('PROJECT AUDIT');
 console.log('PASS ('+passed.length+')');
