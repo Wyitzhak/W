@@ -42,6 +42,7 @@ jobs:
           cp crm-admin.js public/crm-admin.js
           cp firebase-config.js public/firebase-config.js
           cp email-logo.svg public/email-logo.svg
+          cp upload.html public/upload.html
 
       - name: Upload website
         uses: actions/upload-pages-artifact@v3

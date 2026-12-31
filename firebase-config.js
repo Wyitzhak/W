@@ -7,7 +7,9 @@ export const config = {
   // Public reCAPTCHA v3 site key for Firebase App Check; set after registering the website.
   appCheckSiteKey: "",
   // נשאר false עד שאכיפת App Check הופעלה בפועל ב-Firebase Console.
-  allowAnonymousMortgageSubmission: false
+  allowAnonymousMortgageSubmission: false,
+  // כתובת Web App של Google Apps Script, מתווספת לאחר פריסה בחשבון של יצחק.
+  documentUploadServiceUrl: ""
 };
 // יצחק הוא בעל האתר; גם חשבון המפתח מוגדר כמנהל-על
 export const OWNER = "y0534154758@gmail.com";

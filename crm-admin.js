@@ -104,6 +104,72 @@ function mortgageCheckSection(row){
  ].map(String).join('');
  return '<div class="section"><h3>בדיקת מחשבון מחזור</h3><div class="infogrid">'+items+'</div><p>'+esc(result.explanation||'')+'</p><p class="meta">נקודת ייחוס: '+esc(String(calc.referenceRatePct??'—'))+'% · פער סינון: '+esc(String(calc.minimumGapPct??'—'))+'% · נדרש אישור מקצועי לערכי הסינון: '+(check.configurationStatus==='requires_professional_confirmation'?'כן':'לא')+'</p></div>';
 }
+function mortgageDocumentsSection(row,leadId){
+ const docs=Array.isArray(row?.mortgageDocuments)?row.mortgageDocuments:[];
+ const size=v=>{const n=Number(v)||0;return n>=1048576?(n/1048576).toFixed(1)+'MB':Math.max(1,Math.round(n/1024))+'KB';};
+ const rows=docs.slice().sort((a,b)=>(new Date(b.uploadedAt||0).getTime())-(new Date(a.uploadedAt||0).getTime())).map(d=>
+  '<div class="item" style="margin-top:8px"><div class="itemtop"><div><div class="itemname">'+esc(d.fileName||'מסמך משכנתא')+'</div><div class="meta">'+esc(d.mimeType||'קובץ')+' · '+size(d.sizeBytes)+' · '+esc(dateText(d.uploadedAt))+'</div></div><span class="chip">התקבל</span></div><div class="actions" style="margin-top:8px"><button class="btn soft small" data-action="view-mortgage-document" data-id="'+esc(leadId)+'" data-fileid="'+esc(d.fileId||'')+'">צפייה / הורדה</button></div></div>'
+ ).join('');
+ return '<div class="section"><h3>מסמכים שהתקבלו ('+docs.length+')</h3>'+(rows||'<p class="meta">עדיין לא התקבל דוח יתרות. ניתן לשלוח ללקוח בקשה מתוך פעולות התיק.</p>')+'</div>';
+}
+let documentBridgeFrame=null,documentBridgeReady=false,documentBridgeWaiters=[],documentBridgePending=new Map();
+function documentServiceUrl(){return String(config.documentUploadServiceUrl||'').trim();}
+function ensureDocumentBridge(){
+ const url=documentServiceUrl();if(!url)throw new Error('שירות העלאת המסמכים עדיין לא חובר. יש לפרוס את פרויקט Apps Script ולהגדיר את כתובת ה-Web App.');
+ if(documentBridgeFrame)return documentBridgeFrame;
+ documentBridgeFrame=document.createElement('iframe');
+ documentBridgeFrame.id='iwDocumentServiceBridge';
+ documentBridgeFrame.title='שירות מסמכים מאובטח';
+ documentBridgeFrame.setAttribute('aria-hidden','true');
+ documentBridgeFrame.style.cssText='position:absolute;width:1px;height:1px;border:0;opacity:0;pointer-events:none;left:-9999px;top:-9999px';
+ documentBridgeFrame.src=url+(url.includes('?')?'&':'?')+'mode=bridge';
+ document.body.appendChild(documentBridgeFrame);
+ window.addEventListener('message',event=>{
+  if(!documentBridgeFrame||event.source!==documentBridgeFrame.contentWindow)return;
+  const data=event.data||{};
+  if(data.channel==='iw-document-service-ready'){
+   documentBridgeReady=true;documentBridgeWaiters.splice(0).forEach(resolve=>resolve());return;
+  }
+  if(data.channel==='iw-document-service'){
+   const pending=documentBridgePending.get(data.requestId);if(!pending)return;
+   clearTimeout(pending.timer);documentBridgePending.delete(data.requestId);
+   if(data.ok)pending.resolve(data.result);else pending.reject(new Error(data.error||'שירות המסמכים החזיר שגיאה.'));
+  }
+ });
+ return documentBridgeFrame;
+}
+async function callDocumentService(action,payload){
+ const frame=ensureDocumentBridge();
+ if(!documentBridgeReady)await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(new Error('שירות המסמכים לא הגיב. בדקו שכתובת ה-Web App נכונה ושהפריסה פעילה.')),20000);
+  documentBridgeWaiters.push(()=>{clearTimeout(timer);resolve();});
+ });
+ const requestId='req-'+Date.now()+'-'+Math.random().toString(36).slice(2,10);
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{documentBridgePending.delete(requestId);reject(new Error('הבקשה לשירות המסמכים נמשכה זמן רב מדי. נסו שוב.'));},45000);
+  documentBridgePending.set(requestId,{resolve,reject,timer});
+  frame.contentWindow.postMessage({channel:'iw-document-service-request',requestId,action,payload},'*');
+ });
+}
+async function sendMortgageBalanceRequest(id){
+ const row=state.leads.find(x=>x.id===id);if(!row)throw new Error('תיק הלקוח לא נמצא.');
+ if(!documentServiceUrl()){await openEmail(id,'balance');toast('טיוטת בקשת דוח נפתחה ידנית. חיבור המייל האוטומטי יושלם לאחר פריסת שירות המסמכים.');return;}
+ if(!auth.currentUser)throw new Error('יש להתחבר מחדש למערכת הניהול.');
+ const idToken=await auth.currentUser.getIdToken(true);
+ const result=await callDocumentService('createBalanceRequest',{idToken,leadId:id});
+ toast(result.message||'בקשת דוח היתרות נשלחה.');
+ await renderDetail('lead',id);
+}
+async function viewMortgageDocument(leadId,fileId){
+ const tab=window.open('about:blank','_blank');
+ try{
+  if(!auth.currentUser)throw new Error('יש להתחבר מחדש למערכת הניהול.');
+  const idToken=await auth.currentUser.getIdToken(true);
+  const result=await callDocumentService('createPreviewToken',{idToken,leadId,fileId});
+  if(!result?.url)throw new Error('לא התקבל קישור צפייה מאובטח.');
+  if(tab)tab.location.href=result.url;else window.location.href=result.url;
+ }catch(error){if(tab)tab.close();throw error;}
+}
 async function renderDetail(type,id){
  const row=getRow(type,id);
  if(!row){$('detail').innerHTML='<div class="empty"><div><h3>הרשומה אינה זמינה</h3><p>ייתכן שהנתונים השתנו. רעננו את הרשימה.</p></div></div>';return;}
@@ -134,6 +200,7 @@ async function renderDetail(type,id){
  $('detail').innerHTML='<div class="detailtitle"><div><h2>'+esc(d.name)+'</h2><p>תיק לקוח · נוצר '+esc(dateText(row.createdAt))+'</p></div><span class="chip">'+esc(statuses[row.status||'new'])+'</span></div>'+
   '<div class="section"><h3>פרטי הלקוח</h3><div class="infogrid">'+info('טלפון',d.phone)+info('דוא״ל',d.email)+info('בנק',d.bank)+info('נושא',d.topic)+'</div><div class="actions" style="margin-top:12px"><a class="btn soft" href="tel:'+esc(d.phone.replace(/[^+0-9]/g,''))+'">התקשרות</a>'+(state.canEdit?'<button class="btn line" data-action="email" data-id="'+esc(id)+'">העתקת מייל מעוצב</button>':'')+'</div></div>'+
   mortgageCheckSection(row)+
+  mortgageDocumentsSection(row,id)+
   '<div class="section"><h3>ניהול התיק</h3>'+editForm+'</div>'+
   '<div class="section"><h3>היסטוריית טיפול</h3><div class="timeline">'+(acts.length?acts.map(a=>'<div class="event"><strong>'+esc(a.message||a.type||'פעילות')+'</strong><small>'+esc(a.actorEmail||'')+' · '+esc(dateText(a.createdAt))+'</small>'+(a.note?'<p>'+esc(a.note)+'</p>':'')+'</div>').join(''):'<p class="meta">עדיין לא תועדו פעולות בתיק.</p>')+'</div></div>'+
   '<div class="section"><h3>פעולות נוספות</h3><div class="actions">'+moreActions+'</div></div>';
@@ -541,7 +608,8 @@ document.addEventListener('click',async e=>{
   if(action==='archive'||action==='trash')await moveRecord(type,id,action);
   if(action==='restore')await restoreRecord(type,id);
   if(action==='email-thanks')await openEmail(id,'thanks');
-  if(action==='email-balance')await openEmail(id,'balance');
+  if(action==='email-balance')await sendMortgageBalanceRequest(id);
+  if(action==='view-mortgage-document')await viewMortgageDocument(id,btn.dataset.fileid);
   if(action==='email'){const row=state.leads.find(x=>x.id===id);if(row)await copyMail(row,state.prefs.template||'thanks');}
   if(action==='remove-team'){const email=btn.dataset.email;if(!state.teamAdmin)throw new Error('אין הרשאה להסיר משתמשים.');if(confirm('להסיר את '+email+' מהמערכת?')){await F.deleteDoc(ref('admins',email));toast('הגישה הוסרה.');}}
  }catch(err){fail('הפעולה לא הושלמה.',err);}
