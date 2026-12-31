@@ -188,7 +188,10 @@ async function renderDetail(type,id){
   return;
  }
  let acts=[];
- try{const snap=await F.getDocs(F.query(F.collection(db,'crm_leads',id,'activities')));acts=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(date(b.createdAt)?.getTime()||0)-(date(a.createdAt)?.getTime()||0));}catch(e){console.warn('activity read failed',e);}
+ try{const snap=await F.getDocs(F.query(F.collection(db,'crm_leads',id,'activities')));acts=snap.docs.map(d=>({id:d.id,...d.data()}));}catch(e){console.warn('activity read failed',e);}
+ const initialMortgageActivities=Array.isArray(row.mortgageActivityLog)?row.mortgageActivityLog:[];
+ acts=acts.concat(initialMortgageActivities.map((a,i)=>({id:'mortgage-'+i,message:a.message||a.type||'פעילות משכנתא',type:a.type||'mortgage',note:a.note||'',actorEmail:'מערכת המחשבון',createdAt:a.createdAt||row.createdAt})));
+ acts.sort((a,b)=>(date(b.createdAt)?.getTime()||0)-(date(a.createdAt)?.getTime()||0));
  const owners=[...new Set([...MANAGERS,...state.team.map(x=>x.id),state.user.email,row.assignedTo].filter(Boolean))];
  const ownerOptions='<option value="">לא הוקצה</option>'+owners.map(x=>'<option value="'+esc(x)+'" '+(row.assignedTo===x?'selected':'')+'>'+esc(x)+'</option>').join('');
  const editForm=state.canEdit?
@@ -519,7 +522,7 @@ async function saveLead(id){
  if(inquiry.savedLeadId){setView('leads');await renderDetail('lead',inquiry.savedLeadId);return;}
  const leadId='inquiry-'+id.replace(/[^a-zA-Z0-9_-]/g,'_'),leadRef=ref('crm_leads',leadId),existing=await F.getDoc(leadRef);
  const d=norm(inquiry),batch=F.writeBatch(db);
- if(!existing.exists())batch.set(leadRef,{inquiryId:id,sourceInquiryId:id,fullName:d.name,phone:d.phone,customerEmail:d.email,topic:d.topic,bank:d.bank==='לא צוין'?'':d.bank,notes:d.notes,details:d.details,leadSource:inquiry.leadSource||'website_contact',mortgageCheck:inquiry.mortgageCheck||null,mortgageFollowupConsent:inquiry.mortgageFollowupConsent===true,mortgageFollowupConsentAt:inquiry.mortgageFollowupConsentAt||null,mortgageStage:inquiry.mortgageStage||null,mortgageDocumentStatus:inquiry.mortgageDocumentStatus||null,status:'new',priority:'normal',assignedTo:'',nextAction:inquiry.mortgageCheck?'השלמת דוח יתרות ובדיקת תיק':'יצירת קשר ראשוני',createdAt:stamp(),updatedAt:stamp(),lastActivityAt:stamp(),lastActivitySummary:'התיק נוצר מפנייה באתר'});
+ if(!existing.exists())batch.set(leadRef,{inquiryId:id,sourceInquiryId:id,fullName:d.name,phone:d.phone,customerEmail:d.email,topic:d.topic,bank:d.bank==='לא צוין'?'':d.bank,notes:d.notes,details:d.details,leadSource:inquiry.leadSource||'website_contact',mortgageCheck:inquiry.mortgageCheck||null,mortgageFollowupConsent:inquiry.mortgageFollowupConsent===true,mortgageFollowupConsentAt:inquiry.mortgageFollowupConsentAt||null,mortgageStage:inquiry.mortgageStage||null,mortgageDocumentStatus:inquiry.mortgageDocumentStatus||null,mortgageDocumentRequestedAt:inquiry.mortgageDocumentRequestedAt||null,mortgageDocumentRequestCode:inquiry.mortgageDocumentRequestCode||null,mortgageDocumentLastReceivedAt:inquiry.mortgageDocumentLastReceivedAt||null,mortgageDocuments:Array.isArray(inquiry.mortgageDocuments)?inquiry.mortgageDocuments:[],mortgageActivityLog:Array.isArray(inquiry.mortgageActivityLog)?inquiry.mortgageActivityLog:[],status:'new',priority:'normal',assignedTo:'',nextAction:inquiry.mortgageCheck?'השלמת דוח יתרות ובדיקת תיק':'יצירת קשר ראשוני',createdAt:stamp(),updatedAt:stamp(),lastActivityAt:inquiry.lastActivityAt||stamp(),lastActivitySummary:inquiry.lastActivitySummary||'התיק נוצר מפנייה באתר'});
  batch.update(ref('leads',id),{savedLeadId:leadId,linkedLeadId:leadId,savedAt:stamp()});
  await batch.commit();
  if(!existing.exists())await addActivity(leadId,'נוצר תיק לקוח מפנייה באתר','created','פרטי הפנייה הועתקו לתיק הלקוח.');
