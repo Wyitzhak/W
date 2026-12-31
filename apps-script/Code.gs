@@ -129,76 +129,153 @@ function createBalanceRequest(payload) {
 
 /** מימוש פנימי של יצירת בקשת דוח; נקרא תחת ScriptLock. */
 function createBalanceRequestLocked_(payload) {
-  payload = payload || {};
-  const idToken = String(payload.idToken || '');
-  const leadId = String(payload.leadId || '');
-  if (!idToken || !/^[A-Za-z0-9_-]{8,150}$/.test(leadId)) throw new Error('פרטי הבקשה אינם תקינים.');
-  const user = verifyFirebaseIdToken_(idToken);
-  if (!user.email || !user.emailVerified) throw new Error('נדרשת כניסה לחשבון צוות מאומת.');
+  payload=payload||{};
+  const idToken=String(payload.idToken||'');
+  const leadId=String(payload.leadId||'');
+  if(!idToken||!/^[A-Za-z0-9_-]{8,150}$/.test(leadId))throw new Error('פרטי הבקשה אינם תקינים.');
+  const user=verifyFirebaseIdToken_(idToken);
+  if(!user.email||!user.emailVerified)throw new Error('נדרשת כניסה לחשבון צוות מאומת.');
+  const leadDoc=firestoreRequest_('GET','crm_leads/'+leadId,null,idToken);
+  const lead=decodeFields_(leadDoc.fields||{});
+  return sendBalanceRequestForRecord_('crm_leads',leadId,lead,idToken);
+}
 
-  const leadPath = 'crm_leads/' + leadId;
-  const leadDoc = firestoreRequest_('GET', leadPath, null, idToken);
-  const lead = decodeFields_(leadDoc.fields || {});
-  const customerEmail = String(lead.customerEmail || lead.email || '').trim().toLowerCase();
-  const customerName = String(lead.fullName || lead.name || 'שלום רב').trim();
-  const bank = String(lead.bank || '').trim();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(customerEmail)) throw new Error('לא נמצאה בכרטיס הלקוח כתובת דוא״ל תקינה.');
+/** תור אוטומטי: כל פנייה עם הסכמה וסטטוס queued מקבלת בקשת מסמך. */
+function processPendingBalanceRequests() {
+  const lock=LockService.getScriptLock();
+  if(!lock.tryLock(1000))return;
+  try {
+    let processed=0,failed=0;
+    ['leads','crm_leads'].forEach(collectionName=>{
+      listCollectionRecords_(collectionName).forEach(item=>{
+        const lead=item.data;
+        if(lead.leadSource!=='mortgage_calculator'||lead.mortgageFollowupConsent!==true||lead.mortgageDocumentStatus!=='queued')return;
+        if(collectionName==='leads'&&(lead.savedLeadId||lead.linkedLeadId))return;
+        try {
+          const result=sendBalanceRequestForRecord_(collectionName,item.id,lead,null);
+          if(result.sent)processed++;
+        } catch(error) {
+          failed++;
+          console.error('Automatic document request failed for '+collectionName+'/'+item.id+': '+String(error.message||error));
+        }
+      });
+    });
+    return {processed:processed,failed:failed};
+  } finally { lock.releaseLock(); }
+}
 
-  const active = findRecentRequest_(leadId);
-  if (active) {
-    firestorePatch_(leadPath,{updatedAt:{timestampValue:new Date().toISOString()}},['updatedAt'],idToken);
-    return { sent:false, alreadySent:true, message:'בקשת דוח יתרות כבר נשלחה ללקוח לאחרונה.' };
+/** שליחת בקשה ועדכון אותה רשומה; writeToken מעביר את בדיקת ההרשאות לכללי Firestore. */
+function sendBalanceRequestForRecord_(collectionName,leadId,lead,writeToken) {
+  if(!['leads','crm_leads'].includes(collectionName))throw new Error('סוג רשומת לקוח לא תקין.');
+  const path=collectionName+'/'+leadId;
+  if(writeToken)firestorePatch_(path,{updatedAt:{timestampValue:new Date().toISOString()}},['updatedAt'],writeToken);
+  if(lead.mortgageDocumentStatus==='received'||(Array.isArray(lead.mortgageDocuments)&&lead.mortgageDocuments.length)) {
+    return {sent:false,alreadyReceived:true,message:'כבר התקבל מסמך בכרטיס הלקוח.'};
   }
-  // עדכון שמותר רק למנהל או למטפל, לא למשתמש בעל הרשאת צפייה בלבד.
-  firestorePatch_(leadPath, {
-    mortgageDocumentStatus:{stringValue:'request_preparing'},
-    updatedAt:{timestampValue:new Date().toISOString()}
-  }, ['mortgageDocumentStatus','updatedAt'], idToken);
+  const email=String(lead.customerEmail||lead.email||'').trim().toLowerCase();
+  const name=String(lead.fullName||lead.name||'שלום רב').trim();
+  const bank=String(lead.bank||'').trim();
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))throw new Error('לא נמצאה בכרטיס הלקוח כתובת דוא״ל תקינה.');
+  if(lead.mortgageDocumentStatus==='requested'&&lead.mortgageDocumentRequestCode) {
+    return {sent:false,alreadySent:true,requestCode:lead.mortgageDocumentRequestCode,message:'בקשת דוח יתרות כבר נשלחה ללקוח.'};
+  }
+  const active=findRecentRequest_(collectionName,leadId);
+  if(active)return {sent:false,alreadySent:true,message:'בקשת דוח יתרות כבר נשלחה ללקוח לאחרונה.'};
 
-  const token = newToken_();
-  const code = Utilities.getUuid().replace(/-/g,'').slice(0,12).toUpperCase();
-  const now = new Date();
-  const session = {
-    kind:'upload', tokenHash:tokenHash_(token), sessionId:code, leadId:leadId,
-    customerEmail:customerEmail, customerName:customerName, bank:bank,
-    createdAt:now.toISOString(), expiresAt:new Date(now.getTime()+REQUEST_TTL_DAYS*86400000).toISOString(),
-    status:'preparing', requestCode:code, fileId:'', fileName:'', mimeType:'',
-    sizeBytes:'', uploadedAt:'', reminderSentAt:'', processedMessageIds:''
+  const token=newToken_(),code=Utilities.getUuid().replace(/-/g,'').slice(0,12).toUpperCase(),created=new Date();
+  const session={
+    kind:'upload',tokenHash:tokenHash_(token),sessionId:code,leadId:leadId,leadCollection:collectionName,
+    customerEmail:email,customerName:name,bank:bank,
+    createdAt:created.toISOString(),expiresAt:new Date(created.getTime()+REQUEST_TTL_DAYS*86400000).toISOString(),
+    status:'preparing',requestCode:code,fileId:'',fileName:'',mimeType:'',
+    sizeBytes:'',uploadedAt:'',reminderSentAt:'',processedMessageIds:''
   };
   appendSession_(session);
-
-  const mail = buildBalanceRequestEmail_(session, token, false);
-  if (MailApp.getRemainingDailyQuota() < 1) {
+  if(MailApp.getRemainingDailyQuota()<1) {
     updateSessionStatus_(code,'send_failed');
+    const noQuota={mortgageDocumentStatus:{stringValue:'send_failed'},updatedAt:{timestampValue:new Date().toISOString()}};
+    firestorePatch_(path,noQuota,Object.keys(noQuota),writeToken);
     throw new Error('מכסת שליחת המיילים היומית הסתיימה. ניתן לנסות שוב מחר.');
   }
+  const mail=buildBalanceRequestEmail_(session,token,false);
   try {
     MailApp.sendEmail({
-      to:customerEmail, subject:mail.subject, body:mail.text, htmlBody:mail.html,
-      replyTo:PropertiesService.getScriptProperties().getProperty('OWNER_EMAIL') || undefined,
+      to:email,subject:mail.subject,body:mail.text,htmlBody:mail.html,
+      replyTo:PropertiesService.getScriptProperties().getProperty('OWNER_EMAIL')||undefined,
       name:'יצחק וולף – ייעוץ וניהול משכנתאות'
     });
-  } catch (error) {
+  } catch(error) {
     updateSessionStatus_(code,'send_failed');
-    throw new Error('שליחת בקשת דוח היתרות לא הושלמה: ' + String(error.message || error).slice(0,250));
+    const failed={mortgageDocumentStatus:{stringValue:'send_failed'},updatedAt:{timestampValue:new Date().toISOString()}};
+    try{firestorePatch_(path,failed,Object.keys(failed),writeToken);}catch(syncError){console.error(syncError);}
+    throw new Error('שליחת בקשת דוח היתרות לא הושלמה: '+String(error.message||error).slice(0,220));
   }
   updateSessionStatus_(code,'sent');
-  let syncWarning = '';
-  try {
-    const nowIso = new Date().toISOString();
-    firestorePatch_(leadPath, {
-      mortgageDocumentStatus:{stringValue:'requested'},
-      mortgageDocumentRequestedAt:{timestampValue:nowIso},
-      mortgageDocumentRequestCode:{stringValue:code},
-      updatedAt:{timestampValue:nowIso},
-      lastActivityAt:{timestampValue:nowIso},
-      lastActivitySummary:{stringValue:'נשלחה בקשה לדוח יתרות לסילוק במייל'}
-    }, ['mortgageDocumentStatus','mortgageDocumentRequestedAt','mortgageDocumentRequestCode','updatedAt','lastActivityAt','lastActivitySummary'], idToken);
-    addActivity_(leadId,'נשלחה בקשה לדוח יתרות לסילוק','document_request','נשלח מייל מותאם לבנק ' + (bank || 'לא צוין') + '. קוד בקשה: ' + code,idToken);
-  } catch (error) {
-    syncWarning = 'המייל נשלח, אך תיעוד הפעולה ב-CRM דורש בדיקה: ' + String(error.message || error).slice(0,180);
+
+  const now=new Date().toISOString();
+  const event={type:'document_request',message:'נשלחה בקשה לדוח יתרות לסילוק',note:'נשלח מייל מותאם לבנק '+(bank||'לא צוין')+'. קוד בקשה: '+code,createdAt:now};
+  const patch={
+    mortgageDocumentStatus:{stringValue:'requested'},
+    mortgageDocumentRequestedAt:{timestampValue:now},
+    mortgageDocumentRequestCode:{stringValue:code},
+    updatedAt:{timestampValue:now},
+    lastActivityAt:{timestampValue:now},
+    lastActivitySummary:{stringValue:event.message}
+  };
+  const masks=Object.keys(patch);
+  if(collectionName==='leads') {
+    const history=Array.isArray(lead.mortgageActivityLog)?lead.mortgageActivityLog:[];
+    history.push(event);
+    patch.mortgageActivityLog=encodeValue_(history);
+    masks.push('mortgageActivityLog');
   }
-  return { sent:true, to:customerEmail, requestCode:code, message:'בקשת דוח היתרות נשלחה ללקוח.', warning:syncWarning };
+  let warning='';
+  try {
+    firestorePatch_(path,patch,masks,writeToken);
+    if(collectionName==='crm_leads') {
+      addActivity_(leadId,event.message,event.type,event.note,writeToken);
+      const sourceId=String(lead.sourceInquiryId||lead.inquiryId||'');
+      if(sourceId) {
+        try {
+          const source=firestoreRequest_('GET','leads/'+sourceId,null,writeToken);
+          const sourceLead=decodeFields_(source.fields||{});
+          const history=Array.isArray(sourceLead.mortgageActivityLog)?sourceLead.mortgageActivityLog:[];
+          history.push(event);
+          const sourcePatch={
+            mortgageDocumentStatus:{stringValue:'requested'},
+            mortgageDocumentRequestedAt:{timestampValue:now},
+            mortgageDocumentRequestCode:{stringValue:code},
+            mortgageActivityLog:encodeValue_(history),
+            updatedAt:{timestampValue:now},
+            lastActivityAt:{timestampValue:now},
+            lastActivitySummary:{stringValue:event.message}
+          };
+          firestorePatch_('leads/'+sourceId,sourcePatch,Object.keys(sourcePatch),writeToken);
+        } catch(sourceError) {
+          warning='בקשת הדוח נשלחה, אך לא עודכנה הפנייה המקורית המקושרת: '+String(sourceError.message||sourceError).slice(0,120);
+        }
+      }
+    }
+  } catch(error) {
+    warning='המייל נשלח, אך עדכון כרטיס הלקוח דורש בדיקה: '+String(error.message||error).slice(0,180);
+  }
+  return {sent:true,to:email,requestCode:code,message:'בקשת דוח היתרות נשלחה ללקוח.',warning:warning};
+}
+
+/** מחזיר את כל המסמכים בקולקציה, עם מעבר על כל עמודי Firestore. */
+function listCollectionRecords_(collectionName) {
+  const records=[];
+  let pageToken='';
+  do {
+    const path=collectionName+'?pageSize=1000'+(pageToken?'&pageToken='+encodeURIComponent(pageToken):'');
+    const response=firestoreRequest_('GET',path,null,null);
+    (response.documents||[]).forEach(doc=>{
+      const id=String(doc.name||'').split('/').pop();
+      if(id)records.push({id:id,data:decodeFields_(doc.fields||{})});
+    });
+    pageToken=response.nextPageToken||'';
+  } while(pageToken);
+  return records;
 }
 
 /** קישור צפייה קצר-תוקף נוצר רק לאחר בדיקת הרשאה וקיום הקובץ בתוך כרטיס הליד. */
