@@ -460,7 +460,7 @@ async function start() {
         leadRecord.mortgageFollowupConsent = true;
         leadRecord.mortgageFollowupConsentAt = F.serverTimestamp();
         leadRecord.mortgageStage = 'initial_screening_completed';
-        leadRecord.mortgageDocumentStatus = 'requested';
+        leadRecord.mortgageDocumentStatus = 'queued';
       }
       await F.addDoc(F.collection(db, 'leads'), leadRecord);
 
