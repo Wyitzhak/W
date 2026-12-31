@@ -764,15 +764,14 @@
     <!-- ==================== VIEW 3: CALCULATOR ==================== -->
     <section id="view-calc" class="page-view">
 <div id="nc" dir="rtl">
-<div class="hero-stage text-white -mt-20 pt-32 pb-16 text-center px-4"><h1 class="font-heebo font-black text-4xl sm:text-5xl">בדקו את המשכנתא שלכם</h1><p class="text-lg text-white/80 mt-3">הזיזו את הנקודות וקבלו הערכה ראשונית.</p></div>
+<div class="hero-stage text-white -mt-20 pt-32 pb-16 text-center px-4"><h1 class="font-heebo font-black text-4xl sm:text-5xl">בדקו את המשכנתא שלכם</h1><p class="text-lg text-white/80 mt-3">מלאו שלושה נתונים בסיסיים וקבלו אינדיקציה ראשונית.</p></div>
 <div class="signature-track w-full"></div>
 <div class="cream-band py-14 px-4">
 <div class="nc-card">
-<label><span>סכום המשכנתא המקורי<output data-for="ncAmount" data-unit="₪" dir="auto">₪1,200,000</output></span><input id="ncAmount" type="range" min="100000" max="4000000" step="10000" value="1200000" class="brand-slider"></label>
-<label><span>יתרת המשכנתא היום<output data-for="ncBalance" data-unit="₪" dir="auto">₪1,000,000</output></span><input id="ncBalance" type="range" min="50000" max="4000000" step="10000" value="1000000" class="brand-slider"></label>
-<label><span>לכמה שנים לקחתם<output data-for="ncTotal" data-unit="y" dir="auto">25 שנים</output></span><input id="ncTotal" type="range" min="4" max="30" step="1" value="25" class="brand-slider"></label>
-<label><span>כמה שנים נשארו לכם<output data-for="ncLeft" data-unit="y" dir="auto">20 שנים</output></span><input id="ncLeft" type="range" min="1" max="30" step="1" value="20" class="brand-slider"></label>
-<label><span>החזר חודשי נוכחי<output data-for="ncPay" data-unit="₪" dir="auto">₪6,000</output></span><input id="ncPay" type="range" min="1000" max="30000" step="100" value="6000" class="brand-slider"></label>
+<p class="text-navy/70 text-sm mb-5">לבדיקה הראשונית נדרשים רק שלושה נתונים ובחירת הבנק. אין צורך בשלב זה במסמכים או בפרטי כל המסלולים.</p>
+<label><span>יתרת המשכנתא כיום<output data-for="ncBalance" data-unit="₪" dir="auto">₪1,000,000</output></span><input id="ncBalance" type="range" min="50000" max="4000000" step="10000" value="1000000" class="brand-slider"></label>
+<label><span>כמה שנים נותרו למשכנתא<output data-for="ncLeft" data-unit="y" dir="auto">20 שנים</output></span><input id="ncLeft" type="range" min="1" max="30" step="1" value="20" class="brand-slider"></label>
+<label><span>מה ההחזר החודשי הנוכחי<output data-for="ncPay" data-unit="₪" dir="auto">₪6,000</output></span><input id="ncPay" type="range" min="1000" max="30000" step="100" value="6000" class="brand-slider"></label>
 <label class="bank-field"><span>באיזה בנק מתנהלת המשכנתא?</span><select id="ncBank" class="w-full px-4 py-3 rounded-2xl border border-navy/15 bg-cream focus:bg-white focus:border-gold focus:outline-none transition"><option value="">בחרו את הבנק</option>
                     <option value="מזרחי טפחות">מזרחי טפחות</option>
                     <option value="לאומי">בנק לאומי</option>
@@ -802,7 +801,7 @@
     return lo;
   };
   $('ncGo').onclick = () => {
-    const [amount, bal, total, left, pay] = ['ncAmount','ncBalance','ncTotal','ncLeft','ncPay'].map((id) => Number($(id).value));
+    const [bal, left, pay] = ['ncBalance','ncLeft','ncPay'].map((id) => Number($(id).value));
     $('ncResult').hidden = false;
     const fail = (t, estimatedRate = 0) => {
       const bank = $('ncBank').value || '';
@@ -815,16 +814,16 @@
         engineVersion: 'screening-legacy-v1',
         configurationStatus: 'requires_professional_confirmation',
         checkedAt: new Date().toISOString(),
-        inputs: { originalAmount: safe(amount), currentBalance: safe(bal), originalYears: safe(total), remainingYears: safe(left), monthlyPayment: safe(pay), bank },
+        inputs: { currentBalance: safe(bal), remainingYears: safe(left), monthlyPayment: safe(pay), bank },
         calculation: { method: 'implied-rate-single-average-loan', estimatedAnnualRatePct: safe(estimatedRate), referenceRatePct: REF, minimumGapPct: GAP, minimumRemainingYears: MIN_LEFT, minimumBalance: MIN_BALANCE },
         result: { code: 'needs_more_information', label: 'נדרש מידע נוסף', explanation: t },
         limitations: ['הנתונים אינם מספיקים או אינם עקביים לחישוב ראשוני אמין.', 'לא בוצע ניתוח לפי מסלולי המשכנתא.']
       };
-      summary = 'נתוני מחשבון מחזור: סכום מקורי ' + amount + ', יתרה ' + bal + ', תקופה ' + total + ' שנים, נשארו ' + left + ', החזר ' + pay + '. בנק: ' + (bank || 'לא צוין') + '. תוצאה: נדרש מידע נוסף.';
+      summary = 'נתוני מחשבון מחזור: יתרה ' + bal + ', תקופה שנותרה ' + left + ' שנים, החזר חודשי ' + pay + '. בנק: ' + (bank || 'לא צוין') + '. תוצאה: נדרש מידע נוסף.';
     };
-    if (!(amount > 0 && bal > 0 && total > 0 && left > 0 && pay > 0)) return fail('יש להשלים את הנתונים או לוודא שהם תקינים.');
+    if (!(bal > 0 && left > 0 && pay > 0)) return fail('יש להשלים את שלושת הנתונים או לוודא שהם תקינים.');
     const rate = estimate(bal, left, pay);
-    if (left > total || bal > amount * 1.5 || pay * left * 12 < bal || rate > 14.9) return fail('הנתונים אינם מתיישבים זה עם זה. נדרש בירור לפני מתן אינדיקציה.', rate);
+    if (pay * left * 12 < bal || rate > 14.9) return fail('הנתונים אינם מתיישבים זה עם זה. נדרש בירור לפני מתן אינדיקציה.', rate);
     if (!$('ncBank').value || $('ncBank').value === 'אחר / לא בטוח') return fail('לא זוהה הבנק שבו מתנהלת המשכנתא. ניתן לשלוח את הפרטים ונשלים את המידע בהמשך.', rate);
     let result, text;
     if (left >= MIN_LEFT && bal >= MIN_BALANCE && rate >= REF + GAP) {
@@ -846,12 +845,12 @@
       engineVersion: 'screening-legacy-v1',
       configurationStatus: 'requires_professional_confirmation',
       checkedAt: new Date().toISOString(),
-      inputs: { originalAmount: amount, currentBalance: bal, originalYears: total, remainingYears: left, monthlyPayment: pay, bank: $('ncBank').value || '' },
+      inputs: { currentBalance: bal, remainingYears: left, monthlyPayment: pay, bank: $('ncBank').value || '' },
       calculation: { method: 'implied-rate-single-average-loan', estimatedAnnualRatePct: Number(rate.toFixed(4)), referenceRatePct: REF, minimumGapPct: GAP, minimumRemainingYears: MIN_LEFT, minimumBalance: MIN_BALANCE },
       result: { code: resultCode, label: result, potentialLevel, explanation: text },
       limitations: ['האומדן מניח ריבית ממוצעת אחת לכל ההלוואה.', 'הבדיקה אינה מנתחת מסלולים, הצמדות, שינויי ריבית או עמלות פירעון מוקדם.', 'ערכי הייחוס הנוכחיים דורשים אישור מקצועי ואינם נתוני שוק דינמיים.']
     };
-    summary = `נתוני המחשבון: סכום מקורי ${amount}, יתרה ${bal}, תקופה ${total} שנים, נשארו ${left}, החזר ${pay}. ריבית משוערת ${rate.toFixed(2)}%. בנק: ${$('ncBank').value || 'לא צוין'}. תוצאה: ${result}`;
+    summary = `נתוני המחשבון: יתרה ${bal}, תקופה שנותרה ${left} שנים, החזר חודשי ${pay}. ריבית משתמעת משוערת ${rate.toFixed(2)}%. בנק: ${$('ncBank').value || 'לא צוין'}. תוצאה: ${result}`;
   };
   $('nc').addEventListener('input', () => { $('ncResult').hidden = true; screeningSnapshot = null; });
   $('ncLead').onclick = () => {
