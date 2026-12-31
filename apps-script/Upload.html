@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <base target="_top"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    body{font-family:Arial,sans-serif;color:#1B3B5F;margin:0;background:#FAF8F5}
+    .wrap{padding:22px;text-align:right}h2{font-size:21px;margin:0 0 8px}p{line-height:1.65;color:#536477}
+    .drop{border:1px dashed #C59B27;background:#fff;border-radius:16px;padding:22px;text-align:center;margin:18px 0}
+    input{max-width:100%;margin:12px auto;display:block}button{background:#C59B27;color:#142D45;border:0;border-radius:24px;padding:13px 26px;font-weight:bold;font-size:15px;cursor:pointer}
+    button:disabled{opacity:.55;cursor:wait}.hint{font-size:12px;color:#64748b}.status{padding:13px;border-radius:12px;background:#edf4f1;margin-top:14px;display:none}.error{background:#fff0ee;color:#9b2c22}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h2>העלאת דוח יתרות לסילוק</h2>
+  <p>בחרו את דוח היתרות שקיבלתם מהבנק. המסמך יישמר בתיק הפרטי שלכם במערכת יצחק וולף ויועבר לבדיקה.</p>
+  <div class="drop">
+    <form id="uploadForm" onsubmit="submitUpload(event)">
+      <input type="file" name="document" id="document" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" required>
+      <div class="hint">PDF, JPG או PNG · עד 10MB</div><br>
+      <button id="uploadButton" type="submit">העלאת המסמך</button>
+    </form>
+  </div>
+  <div id="status" class="status" role="status" aria-live="polite"></div>
+  <div class="hint">הקובץ נשמר בתיקייה פרטית. לא נוצר קישור ציבורי למסמך.</div>
+</div>
+<script>
+  const UPLOAD_TOKEN = '<?= uploadToken ?>';
+  const statusBox = document.getElementById('status');
+  function showStatus(message,error) {
+    statusBox.style.display='block';
+    statusBox.className=error?'status error':'status';
+    statusBox.textContent=message;
+  }
+  function submitUpload(event) {
+    event.preventDefault();
+    const input=document.getElementById('document'),button=document.getElementById('uploadButton');
+    if(!UPLOAD_TOKEN||UPLOAD_TOKEN.length<48){showStatus('קישור ההעלאה אינו תקין. בקשו קישור חדש.',true);return;}
+    if(!input.files||!input.files.length){showStatus('צריך לבחור קובץ לפני ההעלאה.',true);return;}
+    if(input.files[0].size>10*1024*1024){showStatus('הקובץ גדול מ־10MB. בחרו קובץ קטן יותר.',true);return;}
+    button.disabled=true;button.textContent='מעלה את המסמך...';
+    google.script.run.withSuccessHandler(result=>{
+      showStatus(result.message||'המסמך התקבל בהצלחה.');
+      button.textContent='המסמך התקבל';input.disabled=true;
+    }).withFailureHandler(error=>{
+      showStatus(error&&error.message?error.message:'לא הצלחנו להעלות את הקובץ. נסו שוב.',true);
+      button.disabled=false;button.textContent='ניסיון נוסף';
+    }).uploadDocument(UPLOAD_TOKEN,document.getElementById('uploadForm'));
+  }
+</script>
+</body>
+</html>

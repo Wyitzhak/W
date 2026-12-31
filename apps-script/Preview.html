@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head><base target="_top"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{font-family:Arial,sans-serif;margin:0;background:#f4f2ed;color:#1B3B5F}
+header{background:#1B3B5F;color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header strong{font-size:16px}header a{color:#fff;text-decoration:none;border:1px solid #c59b27;padding:9px 14px;border-radius:20px}
+#content{height:calc(100vh - 58px);display:flex;align-items:center;justify-content:center;padding:10px;box-sizing:border-box}
+iframe{width:100%;height:100%;border:0;background:#fff}img{max-width:100%;max-height:100%;object-fit:contain}
+</style></head>
+<body>
+<header><strong>יצחק וולף · <?= fileName ?></strong><a id="download" download="<?= fileName ?>">הורדת המסמך</a></header>
+<div id="content"></div>
+<script>
+const TYPE='<?= mimeType ?>',DATA='<?= base64Data ?>';
+const bytes=Uint8Array.from(atob(DATA),c=>c.charCodeAt(0));
+const blob=new Blob([bytes],{type:TYPE}),url=URL.createObjectURL(blob);
+document.getElementById('download').href=url;
+const box=document.getElementById('content');
+if(TYPE==='application/pdf'){const frame=document.createElement('iframe');frame.src=url;box.appendChild(frame);}
+else{const img=document.createElement('img');img.src=url;box.appendChild(img);}
+</script>
+</body></html>

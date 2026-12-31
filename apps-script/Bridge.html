@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><base target="_top"><meta charset="utf-8"></head><body>
+<script>
+(function(){
+  const SITE_ORIGIN='https://wyitzhak.github.io';
+  function reply(requestId,ok,result){
+    window.parent.postMessage({channel:'iw-document-service',requestId:requestId,ok:ok,result:result||null,
+      error:ok?null:String(result&&result.message?result.message:result||'שגיאה לא ידועה')},SITE_ORIGIN);
+  }
+  window.addEventListener('message',function(event){
+    if(event.source!==window.parent||event.origin!==SITE_ORIGIN)return;
+    const data=event.data||{};
+    if(data.channel!=='iw-document-service-request'||!data.requestId)return;
+    const done=result=>reply(data.requestId,true,result);
+    const fail=error=>reply(data.requestId,false,error);
+    if(data.action==='createBalanceRequest'){
+      google.script.run.withSuccessHandler(done).withFailureHandler(fail).createBalanceRequest(data.payload||{});
+    }else if(data.action==='createPreviewToken'){
+      google.script.run.withSuccessHandler(done).withFailureHandler(fail).createPreviewToken(data.payload||{});
+    }
+  });
+  window.parent.postMessage({channel:'iw-document-service-ready'},SITE_ORIGIN);
+})();
+</script>
+</body></html>
