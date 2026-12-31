@@ -49,6 +49,7 @@ function setupUploadService() {
   if (rootCheck.getSharingAccess() !== DriveApp.Access.PRIVATE) {
     throw new Error('תיקיית המסמכים ב-Drive אינה פרטית. אין להמשיך לפני שמגדירים גישה פרטית בלבד.');
   }
+  rootCheck.setShareableByEditors(false);
   let spreadsheetId = p.getProperty('REQUESTS_SHEET_ID');
   if (!spreadsheetId) {
     const ss = SpreadsheetApp.create('יצחק וולף – מעקב בקשות ומסמכי משכנתא');
@@ -376,11 +377,12 @@ function uploadDocument(token, form) {
     try {
       persistDocumentToFirestore_(session.leadCollection||'crm_leads',session.leadId,saved,'התקבל מסמך מהלקוח דרך האתר');
       updateSessionStatus_(session.requestCode,'uploaded');
-      expireOtherUploadSessions_(session.leadId,session.requestCode,session.leadCollection||'crm_leads');
     } catch (error) {
       updateSessionStatus_(session.requestCode,'saved_needs_sync');
       notifyOwnerSyncIssue_(session,error);
     }
+    // הקובץ כבר נשמר ב-Drive; מבטלים קישורים מקבילים גם אם סנכרון Firestore דורש טיפול.
+    expireOtherUploadSessions_(session.leadId,session.requestCode,session.leadCollection||'crm_leads');
     sendReceiptEmail_(session.customerEmail,session.customerName,saved.fileName);
     return { status:'received', message:'המסמך התקבל. תודה! הוא נשמר באופן פרטי ויצורף לתיק שלך לבדיקה.' };
   } catch (error) {
@@ -423,7 +425,7 @@ function processEmailRepliesLocked_() {
           catch (error) { syncFailed=true;notifyOwnerSyncIssue_(row,error); }
         });
         updateSessionStatus_(row.requestCode,syncFailed?'saved_needs_sync':'uploaded');
-        if(!syncFailed)expireOtherUploadSessions_(row.leadId,row.requestCode,row.leadCollection||'crm_leads');
+        expireOtherUploadSessions_(row.leadId,row.requestCode,row.leadCollection||'crm_leads');
         appendProcessedMessageId_(row.requestCode,msg.getId());
         sendReceiptEmail_(row.customerEmail,row.customerName,savedFiles.map(x=>x.fileName).join(', '));
         break;
