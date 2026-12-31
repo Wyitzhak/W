@@ -104,14 +104,14 @@ function mortgageCheckSection(row){
  ].map(String).join('');
  return '<div class="section"><h3>בדיקת מחשבון מחזור</h3><div class="infogrid">'+items+'</div><p>'+esc(result.explanation||'')+'</p><p class="meta">נקודת ייחוס: '+esc(String(calc.referenceRatePct??'—'))+'% · פער סינון: '+esc(String(calc.minimumGapPct??'—'))+'% · נדרש אישור מקצועי לערכי הסינון: '+(check.configurationStatus==='requires_professional_confirmation'?'כן':'לא')+'</p></div>';
 }
-function mortgageDocumentsSection(row,leadId){
+function mortgageDocumentsSection(row,leadId,collectionName='crm_leads'){
  const docs=Array.isArray(row?.mortgageDocuments)?row.mortgageDocuments:[];
  const docStatus=String(row?.mortgageDocumentStatus||'not_requested');
- const statusLabels={not_requested:'טרם נשלחה בקשה',request_preparing:'מכין בקשת מסמך',requested:'ממתין לדוח מהלקוח',received:'הדוח התקבל',send_failed:'שליחת הבקשה נכשלה',saved_needs_sync:'המסמך נשמר וממתין לסנכרון'};
+ const statusLabels={not_requested:'טרם נשלחה בקשה',queued:'בקשת דוח ממתינה לשליחה אוטומטית',request_preparing:'מכין בקשת מסמך',requested:'ממתין לדוח מהלקוח',received:'הדוח התקבל',send_failed:'שליחת הבקשה נכשלה',saved_needs_sync:'המסמך נשמר וממתין לסנכרון'};
  const statusChip='<div class="meta" style="margin:6px 0 10px">סטטוס מסמכים: <strong>'+esc(statusLabels[docStatus]||docStatus)+'</strong>'+(row?.mortgageDocumentRequestedAt?' · נשלח: '+esc(dateText(row.mortgageDocumentRequestedAt)):'')+'</div>';
  const size=v=>{const n=Number(v)||0;return n>=1048576?(n/1048576).toFixed(1)+'MB':Math.max(1,Math.round(n/1024))+'KB';};
  const rows=docs.slice().sort((a,b)=>(new Date(b.uploadedAt||0).getTime())-(new Date(a.uploadedAt||0).getTime())).map(d=>
-  '<div class="item" style="margin-top:8px"><div class="itemtop"><div><div class="itemname">'+esc(d.fileName||'מסמך משכנתא')+'</div><div class="meta">'+esc(d.mimeType||'קובץ')+' · '+size(d.sizeBytes)+' · '+esc(dateText(d.uploadedAt))+'</div></div><span class="chip">התקבל</span></div><div class="actions" style="margin-top:8px"><button class="btn soft small" data-action="view-mortgage-document" data-id="'+esc(leadId)+'" data-fileid="'+esc(d.fileId||'')+'">צפייה / הורדה</button></div></div>'
+  '<div class="item" style="margin-top:8px"><div class="itemtop"><div><div class="itemname">'+esc(d.fileName||'מסמך משכנתא')+'</div><div class="meta">'+esc(d.mimeType||'קובץ')+' · '+size(d.sizeBytes)+' · '+esc(dateText(d.uploadedAt))+'</div></div><span class="chip">התקבל</span></div><div class="actions" style="margin-top:8px"><button class="btn soft small" data-action="view-mortgage-document" data-id="'+esc(leadId)+'" data-fileid="'+esc(d.fileId||'')+'" data-collection="'+esc(collectionName)+'">צפייה / הורדה</button></div></div>'
  ).join('');
  return '<div class="section"><h3>מסמכים וסטטוס קבלה ('+docs.length+')</h3>'+statusChip+(rows||'<p class="meta">עדיין לא התקבל דוח יתרות. ניתן לשלוח ללקוח בקשה מתוך פעולות התיק.</p>')+'</div>';
 }
@@ -164,12 +164,12 @@ async function sendMortgageBalanceRequest(id){
  if(result.warning)console.warn(result.warning);
  await renderDetail('lead',id);
 }
-async function viewMortgageDocument(leadId,fileId){
+async function viewMortgageDocument(leadId,fileId,collectionName='crm_leads'){
  const tab=window.open('about:blank','_blank');
  try{
   if(!auth.currentUser)throw new Error('יש להתחבר מחדש למערכת הניהול.');
   const idToken=await auth.currentUser.getIdToken(true);
-  const result=await callDocumentService('createPreviewToken',{idToken,leadId,fileId});
+  const result=await callDocumentService('createPreviewToken',{idToken,leadId,fileId,collectionName});
   if(!result?.url)throw new Error('לא התקבל קישור צפייה מאובטח.');
   if(tab)tab.location.href=result.url;else window.location.href=result.url;
  }catch(error){if(tab)tab.close();throw error;}
@@ -184,6 +184,7 @@ async function renderDetail(type,id){
   $('detail').innerHTML='<div class="detailtitle"><div><h2>'+esc(d.name)+'</h2><p>פנייה שהתקבלה · '+esc(dateText(row.createdAt))+'</p></div><span class="chip">פנייה חדשה</span></div>'+
    '<div class="section"><h3>פרטי הפנייה</h3><div class="infogrid">'+info('טלפון',d.phone)+info('דוא״ל',d.email)+info('נושא',d.topic)+info('בנק',d.bank)+'</div><p>'+esc(d.notes||d.details||'לא נוספה הערה.')+'</p></div>'+
    mortgageCheckSection(row)+
+   mortgageDocumentsSection(row,id,'leads')+
    '<div class="section"><h3>פעולות</h3><div class="actions">'+actions+'</div><p class="meta">שמירה כליד יוצרת תיק לקוח אחד ומקשרת אותו לפנייה המקורית.</p></div>';
   return;
  }
@@ -632,7 +633,7 @@ document.addEventListener('click',async e=>{
   if(action==='restore')await restoreRecord(type,id);
   if(action==='email-thanks')await openEmail(id,'thanks');
   if(action==='email-balance')await sendMortgageBalanceRequest(id);
-  if(action==='view-mortgage-document')await viewMortgageDocument(id,btn.dataset.fileid);
+  if(action==='view-mortgage-document')await viewMortgageDocument(id,btn.dataset.fileid,btn.dataset.collection||'crm_leads');
   if(action==='email'){const row=state.leads.find(x=>x.id===id);if(row)await copyMail(row,state.prefs.template||'thanks');}
   if(action==='remove-team'){const email=btn.dataset.email;if(!state.teamAdmin)throw new Error('אין הרשאה להסיר משתמשים.');if(confirm('להסיר את '+email+' מהמערכת?')){await F.deleteDoc(ref('admins',email));toast('הגישה הוסרה.');}}
  }catch(err){fail('הפעולה לא הושלמה.',err);}
