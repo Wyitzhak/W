@@ -40,7 +40,7 @@ service cloud.firestore {
     // לאורח אין הרשאת קריאה, עדכון או מחיקה של פניות.
     function leadSubmitter() {
       return request.auth != null && (
-        request.auth.token.email_verified == true ||
+        request.auth.token.get('email_verified', false) == true ||
         request.auth.token.firebase.sign_in_provider == 'anonymous'
       );
     }
