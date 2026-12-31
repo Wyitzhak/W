@@ -293,7 +293,7 @@ function createPreviewToken(payload) {
   const token = newToken_(), code = Utilities.getUuid().replace(/-/g,'').slice(0,12);
   const now = new Date();
   appendSession_({
-    kind:'preview', tokenHash:tokenHash_(token), sessionId:code, leadId:leadId,
+    kind:'preview', tokenHash:tokenHash_(token), sessionId:code, leadId:leadId, leadCollection:'crm_leads',
     customerEmail:'', customerName:'', bank:'', createdAt:now.toISOString(),
     expiresAt:new Date(now.getTime()+PREVIEW_TTL_MINUTES*60000).toISOString(),
     status:'ready', requestCode:code, fileId:fileId, fileName:'', mimeType:'',
@@ -322,9 +322,9 @@ function uploadDocument(token, form) {
     const saved = saveBlobForSession_(session,blob,'website');
     updateSessionUploaded_(session.requestCode,saved);
     try {
-      persistDocumentToFirestore_(session.leadId,saved,'התקבל מסמך מהלקוח דרך האתר');
+      persistDocumentToFirestore_(session.leadCollection||'crm_leads',session.leadId,saved,'התקבל מסמך מהלקוח דרך האתר');
       updateSessionStatus_(session.requestCode,'uploaded');
-      expireOtherUploadSessions_(session.leadId,session.requestCode);
+      expireOtherUploadSessions_(session.leadId,session.requestCode,session.leadCollection||'crm_leads');
     } catch (error) {
       updateSessionStatus_(session.requestCode,'saved_needs_sync');
       notifyOwnerSyncIssue_(session,error);
@@ -365,11 +365,11 @@ function processEmailRepliesLocked_() {
         }
         if (!savedFiles.length) continue;
         savedFiles.forEach(file => {
-          try { persistDocumentToFirestore_(row.leadId,file,'התקבל מסמך מהלקוח במייל חוזר'); }
+          try { persistDocumentToFirestore_(row.leadCollection||'crm_leads',row.leadId,file,'התקבל מסמך מהלקוח במייל חוזר'); }
           catch (error) { notifyOwnerSyncIssue_(row,error); }
         });
         updateSessionStatus_(row.requestCode,'uploaded');
-        expireOtherUploadSessions_(row.leadId,row.requestCode);
+        expireOtherUploadSessions_(row.leadId,row.requestCode,row.leadCollection||'crm_leads');
         appendProcessedMessageId_(row.requestCode,msg.getId());
         sendReceiptEmail_(row.customerEmail,row.customerName,savedFiles.map(x=>x.fileName).join(', '));
         break;
@@ -468,8 +468,9 @@ function detectAllowedFile_(bytes) {
   return null;
 }
 
-function persistDocumentToFirestore_(leadId,file,activityMessage) {
-  const path='crm_leads/'+leadId;
+function persistDocumentToFirestore_(collectionName,leadId,file,activityMessage) {
+  if(!['leads','crm_leads'].includes(collectionName))throw new Error('סוג רשומת מסמך לא תקין.');
+  const path=collectionName+'/'+leadId;
   const current=firestoreRequest_('GET',path,null,null);
   const fields=current.fields||{};
   const oldDocs=decodeValue_(fields.mortgageDocuments);
@@ -484,8 +485,13 @@ function persistDocumentToFirestore_(leadId,file,activityMessage) {
     lastActivityAt:{timestampValue:now},
     lastActivitySummary:{stringValue:activityMessage}
   };
+  if(collectionName==='leads'){
+    const history=Array.isArray(decodeValue_(fields.mortgageActivityLog))?decodeValue_(fields.mortgageActivityLog):[];
+    history.push({type:'document_received',message:'דוח יתרות התקבל',note:activityMessage+': '+file.fileName,createdAt:now});
+    patch.mortgageActivityLog=encodeValue_(history);
+  }
   firestorePatch_(path,patch,Object.keys(patch),null);
-  addActivity_(leadId,'דוח יתרות התקבל','document_received',activityMessage+': '+file.fileName+' ('+Math.round(file.sizeBytes/1024)+'KB)',null);
+  if(collectionName==='crm_leads')addActivity_(leadId,'דוח יתרות התקבל','document_received',activityMessage+': '+file.fileName+' ('+Math.round(file.sizeBytes/1024)+'KB)',null);
 }
 function addActivity_(leadId,message,type,note,idToken) {
   const id=Utilities.getUuid().replace(/-/g,'');
@@ -585,17 +591,20 @@ function findSessionByToken_(token,kind) {
   for(let i=rows.length-1;i>=1;i--){const x=rowToObject_(rows[i]);if(x.kind===kind&&x.tokenHash===hash)return x;}
   return null;
 }
-function findRecentRequest_(leadId) {
+function findRecentRequest_(collectionName,leadId) {
   const rows=requestsSheet_().getDataRange().getValues(),cutoff=Date.now()-86400000;
-  for(let i=rows.length-1;i>=1;i--){const x=rowToObject_(rows[i]);if(x.kind==='upload'&&x.leadId===leadId&&['sent','reminded','uploaded','saved_needs_sync'].includes(x.status)&&new Date(x.createdAt).getTime()>cutoff)return x;}
+  for(let i=rows.length-1;i>=1;i--){
+    const x=rowToObject_(rows[i]);
+    if(x.kind==='upload'&&x.leadId===leadId&&(x.leadCollection||'crm_leads')===collectionName&&['sent','preparing','processing','reminded','uploaded','saved_needs_sync'].includes(x.status)&&new Date(x.createdAt).getTime()>cutoff)return x;
+  }
   return null;
 }
 function updateSessionStatus_(code,status){setCellByHeaderForCode_(code,'status',status);}
-function expireOtherUploadSessions_(leadId,exceptCode) {
+function expireOtherUploadSessions_(leadId,exceptCode,collectionName) {
   const sh=requestsSheet_(),rows=sh.getDataRange().getValues();
   for(let i=rows.length-1;i>=1;i--){
     const item=rowToObject_(rows[i]);
-    if(item.kind==='upload'&&item.leadId===leadId&&item.requestCode!==exceptCode&&['sent','preparing','processing'].includes(item.status)){
+    if(item.kind==='upload'&&item.leadId===leadId&&(item.leadCollection||'crm_leads')===collectionName&&item.requestCode!==exceptCode&&['sent','preparing','processing'].includes(item.status)){
       setCellByHeader_(i+1,'status','expired');
     }
   }
