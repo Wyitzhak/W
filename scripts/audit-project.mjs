@@ -42,6 +42,7 @@ ok(rules.includes('match /leads/{id}')&&rules.includes('match /crm_leads/{leadId
 ok(config.includes('projectId: "yitzhak-wolf---mortgages"'),'Firebase client config points to the mortgage project');
 ok(site.includes('id="contactForm"')&&auth.includes("collection(db, 'leads')"),'Public contact form continues to save inquiries');
 ok(site.includes('id="mortgageCheckData"')&&site.includes('id="mortgageFollowupConsent"')&&site.includes('screeningSnapshot'),'Mortgage calculator records structured screening data and follow-up consent');
+ok(site.includes('id="ncBalance"')&&site.includes('id="ncLeft"')&&site.includes('id="ncPay"')&&!site.includes('id="ncAmount"')&&!site.includes('id="ncTotal"'),'Initial mortgage screening asks for three financial inputs plus bank selection');
 ok(auth.includes('signInAnonymously')&&auth.includes("leadSource: mortgageCheck ? 'mortgage_calculator'"),'Mortgage calculator submissions support anonymous authentication and source tagging');
 ok(rules.includes('function leadSubmitter()')&&rules.includes("email_verified', false")&&rules.includes('function validMortgageCheck()')&&config.includes('allowAnonymousMortgageSubmission: false'),'Firestore lead submission remains restricted until App Check is enforced');
 ok(config.includes('appCheckSiteKey')&&auth.includes('firebase-app-check.js')&&auth.includes('ReCaptchaV3Provider')&&crm.includes('firebase-app-check.js'),'Public site and CRM initialize Firebase App Check when a site key is configured');
