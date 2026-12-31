@@ -3,7 +3,9 @@ export const config = {
   apiKey: "AIzaSyABHoKWzq6SUKHiExD9g7pvkt9kpMUZYEE",
   authDomain: "yitzhak-wolf---mortgages.firebaseapp.com",
   projectId: "yitzhak-wolf---mortgages",
-  appId: "1:1019239342928:web:1340018b7d1de057324255"
+  appId: "1:1019239342928:web:1340018b7d1de057324255",
+  // Public reCAPTCHA v3 site key for Firebase App Check; set after registering the website.
+  appCheckSiteKey: ""
 };
 // יצחק הוא בעל האתר; גם חשבון המפתח מוגדר כמנהל-על
 export const OWNER = "y0534154758@gmail.com";
