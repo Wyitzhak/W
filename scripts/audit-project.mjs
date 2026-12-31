@@ -41,6 +41,10 @@ ok(crm.includes("whatsappEnabled")&&auth.includes("site_settings', 'contact_chan
 ok(rules.includes('match /leads/{id}')&&rules.includes('match /crm_leads/{leadId}')&&rules.includes('function admin()')&&rules.includes(".get('role', 'staff') != 'viewer'"),'Firestore rules include website inquiries, CRM access and role-aware writes');
 ok(config.includes('projectId: "yitzhak-wolf---mortgages"'),'Firebase client config points to the mortgage project');
 ok(site.includes('id="contactForm"')&&auth.includes("collection(db, 'leads')"),'Public contact form continues to save inquiries');
+ok(site.includes('id="mortgageCheckData"')&&site.includes('id="mortgageFollowupConsent"')&&site.includes('screeningSnapshot'),'Mortgage calculator records structured screening data and follow-up consent');
+ok(auth.includes('signInAnonymously')&&auth.includes("leadSource: mortgageCheck ? 'mortgage_calculator'"),'Mortgage calculator submissions support anonymous authentication and source tagging');
+ok(rules.includes('function leadSubmitter()')&&rules.includes("sign_in_provider == 'anonymous'")&&rules.includes('function validMortgageCheck()'),'Firestore validates anonymous lead creation while denying anonymous reads');
+ok(crm.includes('function mortgageCheckSection(row)')&&crm.includes('mortgageCheckSection(row)'),'CRM shows structured calculator results in inquiry and lead details');
 ok(admin.includes('id="siteAnnouncementTitle"')&&admin.includes('id="siteAnnouncementText"')&&admin.includes('id="sitePreview"'),'Website content editor includes announcement fields and preview');
 ok(crm.includes("site_settings','public_content")&&crm.includes("saveSiteContent")&&crm.includes("paintSitePreview"),'Admin editor saves public content to Firebase and previews it before publish');
 ok(auth.includes("site_settings', 'public_content")&&auth.includes("applyPublicContent")&&site.includes('id="siteAnnouncement"'),'Public website listens for managed content and displays announcement banners');
