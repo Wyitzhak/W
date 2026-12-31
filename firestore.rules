@@ -55,9 +55,7 @@ service cloud.firestore {
         && request.resource.data.mortgageCheck.inputs is map
         && request.resource.data.mortgageCheck.calculation is map
         && request.resource.data.mortgageCheck.result is map
-        && request.resource.data.mortgageCheck.inputs.originalAmount is number
         && request.resource.data.mortgageCheck.inputs.currentBalance is number
-        && request.resource.data.mortgageCheck.inputs.originalYears is number
         && request.resource.data.mortgageCheck.inputs.remainingYears is number
         && request.resource.data.mortgageCheck.inputs.monthlyPayment is number
         && request.resource.data.mortgageCheck.inputs.bank is string
