@@ -461,6 +461,12 @@ async function start() {
         leadRecord.mortgageFollowupConsentAt = F.serverTimestamp();
         leadRecord.mortgageStage = 'initial_screening_completed';
         leadRecord.mortgageDocumentStatus = 'queued';
+        leadRecord.mortgageActivityLog = [{
+          type: 'initial_screening',
+          message: 'הבדיקה הראשונית הושלמה',
+          note: 'תוצאה: ' + String(mortgageCheck?.result?.label || mortgageCheck?.result?.code || 'נדרש בירור'),
+          createdAt: new Date().toISOString()
+        }];
       }
       await F.addDoc(F.collection(db, 'leads'), leadRecord);
 
