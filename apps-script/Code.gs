@@ -6,7 +6,7 @@ const SHEET_NAME = 'UploadRequests';
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const REQUEST_TTL_DAYS = 14;
 const PREVIEW_TTL_MINUTES = 10;
-const HEADERS = ['kind','tokenHash','sessionId','leadId','customerEmail','customerName','bank','createdAt','expiresAt','status','requestCode','fileId','fileName','mimeType','sizeBytes','uploadedAt','reminderSentAt','processedMessageIds'];
+const HEADERS = ['kind','tokenHash','sessionId','leadId','customerEmail','customerName','bank','createdAt','expiresAt','status','requestCode','fileId','fileName','mimeType','sizeBytes','uploadedAt','reminderSentAt','processedMessageIds','leadCollection'];
 
 function doGet(e) {
   const mode = String((e && e.parameter && e.parameter.mode) || 'upload');
@@ -56,9 +56,11 @@ function setupUploadService() {
     sh.setName(SHEET_NAME);
     sh.getRange(1, 1, 1, HEADERS.length).setValues([HEADERS]);
     sh.setFrozenRows(1);
+    ensureRequestHeaders_(sh);
     spreadsheetId = ss.getId();
     p.setProperty('REQUESTS_SHEET_ID', spreadsheetId);
   }
+  ensureRequestHeaders_(SpreadsheetApp.openById(spreadsheetId).getSheetByName(SHEET_NAME));
   const sheetFile = DriveApp.getFileById(spreadsheetId);
   if (sheetFile.getSharingAccess() !== DriveApp.Access.PRIVATE) {
     throw new Error('גיליון מעקב בקשות המסמכים אינו פרטי. אין להמשיך לפני הסרת שיתוף ציבורי.');
@@ -97,6 +99,15 @@ function enableEmailReplyImporter() {
     ScriptApp.newTrigger('processEmailReplies').timeBased().everyMinutes(15).create();
   }
   return { status:'enabled', message:'נוצר טריגר שבודק כל 15 דקות הודעות עם קוד בקשה מתאים ושולח המסמך.' };
+}
+
+/** מפעילים פעם אחת כדי לשלוח אוטומטית בקשת דוח לכל פנייה חדשה מהמחשבון, לאחר הסכמה. */
+function enablePendingBalanceRequests() {
+  const triggers=ScriptApp.getProjectTriggers();
+  if(!triggers.some(x=>x.getHandlerFunction()==='processPendingBalanceRequests')) {
+    ScriptApp.newTrigger('processPendingBalanceRequests').timeBased().everyMinutes(15).create();
+  }
+  return {status:'enabled',message:'פניות חדשות מהמחשבון ייבדקו כל 15 דקות ותישלח בקשת דוח אוטומטית.'};
 }
 
 /** מפעילים פעם אחת כדי לשלוח תזכורת אחת אחרי 48 שעות, אם לא התקבל מסמך. */
@@ -472,6 +483,17 @@ function getLeadFolder_(leadId,name) {
   folder.setShareableByEditors(false);
   if(folder.getSharingAccess()!==DriveApp.Access.PRIVATE)throw new Error('לא ניתן ליצור תיקיית לקוח פרטית.');
   return folder;
+}
+function ensureRequestHeaders_(sheet) {
+  const lastColumn=Math.max(1,sheet.getLastColumn());
+  const existing=sheet.getRange(1,1,1,lastColumn).getValues()[0].map(String);
+  HEADERS.forEach(header=>{
+    if(existing.indexOf(header)<0){
+      const next=sheet.getLastColumn()+1;
+      sheet.getRange(1,next).setValue(header);
+      existing.push(header);
+    }
+  });
 }
 function requestsSheet_() {
   const id=PropertiesService.getScriptProperties().getProperty('REQUESTS_SHEET_ID');
