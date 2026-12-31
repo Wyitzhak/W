@@ -107,7 +107,7 @@ service cloud.firestore {
             request.resource.data.mortgageFollowupConsent == true
             && request.resource.data.mortgageCheck is map
             && request.resource.data.mortgageStage == 'initial_screening_completed'
-            && request.resource.data.mortgageDocumentStatus == 'requested'
+            && request.resource.data.mortgageDocumentStatus == 'queued'
           )
         );
 
