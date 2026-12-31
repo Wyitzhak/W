@@ -67,7 +67,7 @@ service cloud.firestore {
         && request.resource.data.mortgageCheck.calculation.estimatedAnnualRatePct is number
         && request.resource.data.mortgageCheck.calculation.referenceRatePct is number
         && request.resource.data.mortgageCheck.result.code in [
-          'potential_for_review', 'needs_professional_review', 'no_clear_potential_now'
+          'potential_for_review', 'needs_professional_review', 'no_clear_potential_now', 'needs_more_information'
         ]
       );
     }
